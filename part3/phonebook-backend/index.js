@@ -1,3 +1,4 @@
+
 const express = require('express')
 const app = express()
 
@@ -26,10 +27,12 @@ let persons = [
   }
 ]
 
+// Exercise 3.1: Get all contacts
 app.get('/api/persons', (request, response) => {
   response.json(persons)
 })
 
+// Exercise 3.2: Phonebook information
 app.get('/info', (request, response) => {
   const time = new Date()
 
@@ -39,6 +42,7 @@ app.get('/info', (request, response) => {
   `)
 })
 
+// Exercise 3.3: Get a single contact
 app.get('/api/persons/:id', (request, response) => {
   const id = request.params.id
 
@@ -51,6 +55,7 @@ app.get('/api/persons/:id', (request, response) => {
   }
 })
 
+// Exercise 3.4: Delete a contact
 app.delete('/api/persons/:id', (request, response) => {
   const id = request.params.id
 
@@ -59,23 +64,62 @@ app.delete('/api/persons/:id', (request, response) => {
   response.status(204).end()
 })
 
+// Exercise 3.5: Generate a random ID
 const generateId = () => {
-  return Math.floor(Math.random() * 1000000000).toString()
+  let id
+
+  do {
+    id = Math.floor(Math.random() * 1000000000).toString()
+  } while (persons.some(person => person.id === id))
+
+  return id
 }
 
+// Exercises 3.5 and 3.6: Create and validate contacts
 app.post('/api/persons', (request, response) => {
-  const body = request.body
+  const body = request.body || {}
 
+  // Check whether the name is missing
+  if (typeof body.name !== 'string' || !body.name.trim()) {
+    return response.status(400).json({
+      error: 'name is missing'
+    })
+  }
+
+  // Check whether the number is missing
+  if (typeof body.number !== 'string' || !body.number.trim()) {
+    return response.status(400).json({
+      error: 'number is missing'
+    })
+  }
+
+  const name = body.name.trim()
+  const number = body.number.trim()
+
+  // Check whether the name already exists
+  const existingPerson = persons.find(
+    person => person.name === name
+  )
+
+  if (existingPerson) {
+    return response.status(400).json({
+      error: 'name must be unique'
+    })
+  }
+
+  // Create the new contact
   const person = {
     id: generateId(),
-    name: body.name,
-    number: body.number
+    name: name,
+    number: number
   }
 
   persons = persons.concat(person)
 
   response.status(201).json(person)
 })
+
+// Start the server
 const PORT = 3001
 
 app.listen(PORT, () => {
