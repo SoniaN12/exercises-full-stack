@@ -2,13 +2,13 @@
 import { useState, useEffect, useRef } from 'react'
 import personService from './services/persons'
 
-const Notification = ({ message }) => {
+const Notification = ({ message, type }) => {
   if (message === null) {
     return null
   }
 
   return (
-    <div className="success">
+    <div className={type}>
       {message}
     </div>
   )
@@ -71,8 +71,20 @@ const App = () => {
   const [newNumber, setNewNumber] = useState('')
   const [filter, setFilter] = useState('')
   const [message, setMessage] = useState(null)
+  const [messageType, setMessageType] = useState('success')
 
   const notificationTimer = useRef(null)
+
+  const showNotification = (text, type = 'success') => {
+    clearTimeout(notificationTimer.current)
+
+    setMessage(text)
+    setMessageType(type)
+
+    notificationTimer.current = setTimeout(() => {
+      setMessage(null)
+    }, 5000)
+  }
 
   useEffect(() => {
     personService
@@ -81,21 +93,16 @@ const App = () => {
         setPersons(initialPersons)
       })
       .catch(error => {
-        console.error('Error fetching contacts:', error)
+        console.error(error)
+
+        showNotification(
+          'Failed to load phonebook contacts',
+          'error'
+        )
       })
 
     return () => clearTimeout(notificationTimer.current)
   }, [])
-
-  const showNotification = (text) => {
-    clearTimeout(notificationTimer.current)
-
-    setMessage(text)
-
-    notificationTimer.current = setTimeout(() => {
-      setMessage(null)
-    }, 5000)
-  }
 
   const handleNameChange = (event) => {
     setNewName(event.target.value)
@@ -139,14 +146,31 @@ const App = () => {
             )
 
             showNotification(
-              `Updated ${returnedPerson.name}'s number`
+              `Updated ${returnedPerson.name}'s number`,
+              'success'
             )
 
             setNewName('')
             setNewNumber('')
           })
           .catch(error => {
-            console.error('Error updating contact:', error)
+            if (error.response?.status === 404) {
+              showNotification(
+                `Information of ${existingPerson.name} has already been removed from server`,
+                'error'
+              )
+
+              setPersons(currentPersons =>
+                currentPersons.filter(
+                  person => person.id !== existingPerson.id
+                )
+              )
+            } else {
+              showNotification(
+                `Failed to update ${existingPerson.name}'s number`,
+                'error'
+              )
+            }
           })
       }
 
@@ -165,13 +189,21 @@ const App = () => {
           currentPersons.concat(returnedPerson)
         )
 
-        showNotification(`Added ${returnedPerson.name}`)
+        showNotification(
+          `Added ${returnedPerson.name}`,
+          'success'
+        )
 
         setNewName('')
         setNewNumber('')
       })
       .catch(error => {
-        console.error('Error adding contact:', error)
+        console.error(error)
+
+        showNotification(
+          `Failed to add ${personObject.name}`,
+          'error'
+        )
       })
   }
 
@@ -183,9 +215,28 @@ const App = () => {
           setPersons(currentPersons =>
             currentPersons.filter(p => p.id !== person.id)
           )
+
+          showNotification(
+            `Deleted ${person.name}`,
+            'success'
+          )
         })
         .catch(error => {
-          console.error('Error deleting contact:', error)
+          if (error.response?.status === 404) {
+            showNotification(
+              `Information of ${person.name} has already been removed from server`,
+              'error'
+            )
+
+            setPersons(currentPersons =>
+              currentPersons.filter(p => p.id !== person.id)
+            )
+          } else {
+            showNotification(
+              `Failed to delete ${person.name}`,
+              'error'
+            )
+          }
         })
     }
   }
@@ -198,7 +249,10 @@ const App = () => {
     <div>
       <h2>Phonebook</h2>
 
-      <Notification message={message} />
+      <Notification
+        message={message}
+        type={messageType}
+      />
 
       <Filter
         filter={filter}
