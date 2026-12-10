@@ -42,7 +42,11 @@ const Persons = (props) => {
     <div>
       {props.persons.map(person =>
         <p key={person.id}>
-          {person.name} {person.number}
+          {person.name} {person.number}{' '}
+
+          <button onClick={() => props.deletePerson(person)}>
+            delete
+          </button>
         </p>
       )}
     </div>
@@ -107,6 +111,21 @@ const App = () => {
       })
   }
 
+  const deletePerson = (person) => {
+    if (window.confirm(`Delete ${person.name}?`)) {
+      personService
+        .remove(person.id)
+        .then(() => {
+          setPersons(
+            persons.filter(p => p.id !== person.id)
+          )
+        })
+        .catch(error => {
+          console.error('Error deleting contact:', error)
+        })
+    }
+  }
+
   const personsToShow = persons.filter(person =>
     person.name.toLowerCase().includes(filter.toLowerCase())
   )
@@ -132,7 +151,10 @@ const App = () => {
 
       <h3>Numbers</h3>
 
-      <Persons persons={personsToShow} />
+      <Persons
+        persons={personsToShow}
+        deletePerson={deletePerson}
+      />
     </div>
   )
 }
