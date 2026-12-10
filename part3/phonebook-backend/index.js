@@ -1,10 +1,26 @@
+
 const express = require('express')
 const morgan = require('morgan')
 
 const app = express()
 
 app.use(express.json())
-app.use(morgan('tiny'))
+
+// Exercise 3.8: Custom Morgan token
+morgan.token('body', (request) => {
+  if (request.method === 'POST') {
+    return JSON.stringify(request.body)
+  }
+
+  return ''
+})
+
+// Morgan logging configuration
+app.use(
+  morgan(
+    ':method :url :status :res[content-length] - :response-time ms :body'
+  )
+)
 
 let persons = [
   {
@@ -81,14 +97,12 @@ const generateId = () => {
 app.post('/api/persons', (request, response) => {
   const body = request.body || {}
 
-  // Check whether the name is missing
   if (typeof body.name !== 'string' || !body.name.trim()) {
     return response.status(400).json({
       error: 'name is missing'
     })
   }
 
-  // Check whether the number is missing
   if (typeof body.number !== 'string' || !body.number.trim()) {
     return response.status(400).json({
       error: 'number is missing'
@@ -98,7 +112,6 @@ app.post('/api/persons', (request, response) => {
   const name = body.name.trim()
   const number = body.number.trim()
 
-  // Check whether the name already exists
   const existingPerson = persons.find(
     person => person.name === name
   )
@@ -109,7 +122,6 @@ app.post('/api/persons', (request, response) => {
     })
   }
 
-  // Create the new contact
   const person = {
     id: generateId(),
     name: name,
