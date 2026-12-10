@@ -1,6 +1,18 @@
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import personService from './services/persons'
+
+const Notification = ({ message }) => {
+  if (message === null) {
+    return null
+  }
+
+  return (
+    <div className="success">
+      {message}
+    </div>
+  )
+}
 
 const Filter = (props) => {
   return (
@@ -58,6 +70,9 @@ const App = () => {
   const [newName, setNewName] = useState('')
   const [newNumber, setNewNumber] = useState('')
   const [filter, setFilter] = useState('')
+  const [message, setMessage] = useState(null)
+
+  const notificationTimer = useRef(null)
 
   useEffect(() => {
     personService
@@ -68,7 +83,19 @@ const App = () => {
       .catch(error => {
         console.error('Error fetching contacts:', error)
       })
+
+    return () => clearTimeout(notificationTimer.current)
   }, [])
+
+  const showNotification = (text) => {
+    clearTimeout(notificationTimer.current)
+
+    setMessage(text)
+
+    notificationTimer.current = setTimeout(() => {
+      setMessage(null)
+    }, 5000)
+  }
 
   const handleNameChange = (event) => {
     setNewName(event.target.value)
@@ -103,12 +130,16 @@ const App = () => {
         personService
           .update(existingPerson.id, updatedPerson)
           .then(returnedPerson => {
-            setPersons(
-              persons.map(person =>
+            setPersons(currentPersons =>
+              currentPersons.map(person =>
                 person.id !== existingPerson.id
                   ? person
                   : returnedPerson
               )
+            )
+
+            showNotification(
+              `Updated ${returnedPerson.name}'s number`
             )
 
             setNewName('')
@@ -130,7 +161,12 @@ const App = () => {
     personService
       .create(personObject)
       .then(returnedPerson => {
-        setPersons(persons.concat(returnedPerson))
+        setPersons(currentPersons =>
+          currentPersons.concat(returnedPerson)
+        )
+
+        showNotification(`Added ${returnedPerson.name}`)
+
         setNewName('')
         setNewNumber('')
       })
@@ -144,8 +180,8 @@ const App = () => {
       personService
         .remove(person.id)
         .then(() => {
-          setPersons(
-            persons.filter(p => p.id !== person.id)
+          setPersons(currentPersons =>
+            currentPersons.filter(p => p.id !== person.id)
           )
         })
         .catch(error => {
@@ -161,6 +197,8 @@ const App = () => {
   return (
     <div>
       <h2>Phonebook</h2>
+
+      <Notification message={message} />
 
       <Filter
         filter={filter}
