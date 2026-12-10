@@ -56,12 +56,9 @@ const App = () => {
   const [filter, setFilter] = useState('')
 
   useEffect(() => {
-    console.log('Fetching phonebook contacts')
-
     axios
       .get('http://localhost:3001/persons')
       .then(response => {
-        console.log('Contacts received:', response.data)
         setPersons(response.data)
       })
       .catch(error => {
@@ -95,13 +92,19 @@ const App = () => {
 
     const personObject = {
       name: newName,
-      number: newNumber,
-      id: String(persons.length + 1)
+      number: newNumber
     }
 
-    setPersons(persons.concat(personObject))
-    setNewName('')
-    setNewNumber('')
+    axios
+      .post('http://localhost:3001/persons', personObject)
+      .then(response => {
+        setPersons(persons.concat(response.data))
+        setNewName('')
+        setNewNumber('')
+      })
+      .catch(error => {
+        console.error('Error adding contact:', error)
+      })
   }
 
   const personsToShow = persons.filter(person =>
