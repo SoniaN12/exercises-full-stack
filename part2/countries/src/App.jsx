@@ -27,7 +27,7 @@ const Country = ({ country }) => {
   )
 }
 
-const Countries = ({ countries }) => {
+const Countries = ({ countries, showCountry }) => {
   if (countries.length > 10) {
     return <p>Too many matches, specify another filter</p>
   }
@@ -43,9 +43,13 @@ const Countries = ({ countries }) => {
   return (
     <div>
       {countries.map(country =>
-        <p key={country.cca3}>
-          {country.name.common}
-        </p>
+        <div key={country.cca3}>
+          {country.name.common}{' '}
+
+          <button onClick={() => showCountry(country)}>
+            show
+          </button>
+        </div>
       )}
     </div>
   )
@@ -54,6 +58,7 @@ const Countries = ({ countries }) => {
 const App = () => {
   const [countries, setCountries] = useState([])
   const [search, setSearch] = useState('')
+  const [selectedCountry, setSelectedCountry] = useState(null)
 
   useEffect(() => {
     axios
@@ -68,6 +73,12 @@ const App = () => {
 
   const handleSearchChange = (event) => {
     setSearch(event.target.value)
+    setSelectedCountry(null)
+  }
+
+  const showCountry = (country) => {
+    setSelectedCountry(country)
+    setSearch(country.name.common)
   }
 
   const countriesToShow = countries.filter(country =>
@@ -83,7 +94,14 @@ const App = () => {
         onChange={handleSearchChange}
       />
 
-      <Countries countries={countriesToShow} />
+      {selectedCountry ? (
+        <Country country={selectedCountry} />
+      ) : (
+        <Countries
+          countries={countriesToShow}
+          showCountry={showCountry}
+        />
+      )}
     </div>
   )
 }
