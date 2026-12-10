@@ -20,13 +20,18 @@ const Content = (props) => {
 }
 
 const Total = (props) => {
-  let total = 0
+  const total = props.parts.reduce((sum, part) => {
+    console.log('Current sum:', sum)
+    console.log('Current exercises:', part.exercises)
 
-  props.parts.forEach(part => {
-    total += part.exercises
-  })
+    return sum + part.exercises
+  }, 0)
 
-  return <p><strong>total of {total} exercises</strong></p>
+  return (
+    <p>
+      <strong>total of {total} exercises</strong>
+    </p>
+  )
 }
 
 const Course = (props) => {
@@ -53,6 +58,11 @@ const App = () => {
         name: 'Using props to pass data',
         exercises: 7,
         id: 2
+      },
+      {
+        name: 'Redux',
+        exercises: 11,
+        id: 4
       },
       {
         name: 'State of a component',
