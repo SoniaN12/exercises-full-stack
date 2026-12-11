@@ -1,9 +1,10 @@
+require('dotenv').config()
 
 const express = require('express')
 const morgan = require('morgan')
 const cors = require('cors')
 const path = require('path')
-
+const Person = require('./models/person')
 const app = express()
 
 // Middleware
@@ -55,7 +56,17 @@ let persons = [
 
 // Get all contacts
 app.get('/api/persons', (request, response) => {
-  response.json(persons)
+  Person.find({})
+    .then(persons => {
+      response.json(persons)
+    })
+    .catch(error => {
+      console.error(error.message)
+
+      response.status(500).json({
+        error: 'Failed to retrieve contacts'
+      })
+    })
 })
 
 // Display phonebook information
