@@ -2,12 +2,15 @@
 const express = require('express')
 const morgan = require('morgan')
 const cors = require('cors')
+const path = require('path')
 
 const app = express()
 
+// Middleware
 app.use(cors())
 app.use(express.json())
 
+// Custom Morgan token
 morgan.token('body', (request) => {
   if (request.method === 'POST') {
     return JSON.stringify(request.body)
@@ -16,13 +19,17 @@ morgan.token('body', (request) => {
   return ''
 })
 
-// Morgan logging configuration
+// HTTP request logging
 app.use(
   morgan(
     ':method :url :status :res[content-length] - :response-time ms :body'
   )
 )
 
+// Exercise 3.11: Serve the production frontend
+app.use(express.static(path.join(__dirname, 'dist')))
+
+// Initial phonebook data
 let persons = [
   {
     id: '1',
@@ -46,12 +53,12 @@ let persons = [
   }
 ]
 
-// Exercise 3.1: Get all contacts
+// Get all contacts
 app.get('/api/persons', (request, response) => {
   response.json(persons)
 })
 
-// Exercise 3.2: Phonebook information
+// Display phonebook information
 app.get('/info', (request, response) => {
   const time = new Date()
 
@@ -61,7 +68,7 @@ app.get('/info', (request, response) => {
   `)
 })
 
-// Exercise 3.3: Get a single contact
+// Get a single contact
 app.get('/api/persons/:id', (request, response) => {
   const id = request.params.id
 
@@ -74,7 +81,7 @@ app.get('/api/persons/:id', (request, response) => {
   }
 })
 
-// Exercise 3.4: Delete a contact
+// Delete a contact
 app.delete('/api/persons/:id', (request, response) => {
   const id = request.params.id
 
@@ -83,7 +90,7 @@ app.delete('/api/persons/:id', (request, response) => {
   response.status(204).end()
 })
 
-// Exercise 3.5: Generate a random ID
+// Generate a random ID
 const generateId = () => {
   let id
 
@@ -94,7 +101,7 @@ const generateId = () => {
   return id
 }
 
-// Exercises 3.5 and 3.6: Create and validate contacts
+// Create and validate contacts
 app.post('/api/persons', (request, response) => {
   const body = request.body || {}
 
