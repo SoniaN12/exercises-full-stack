@@ -12,7 +12,7 @@ const app = express()
 app.use(cors())
 app.use(express.json())
 
-// Morgan request logging
+// Morgan middleware
 morgan.token('body', (request) => {
   return request.method === 'POST'
     ? JSON.stringify(request.body)
@@ -26,22 +26,17 @@ app.use(morgan(
 // Serve frontend
 app.use(express.static(path.join(__dirname, 'dist')))
 
-// Exercise 3.13: Retrieve all contacts
-app.get('/api/persons', (request, response) => {
+// Retrieve all contacts
+app.get('/api/persons', (request, response, next) => {
   Person.find({})
     .then(persons => {
       response.json(persons)
     })
-    .catch(error => {
-      console.error(error.message)
-      response.status(500).json({
-        error: 'Failed to retrieve contacts'
-      })
-    })
+    .catch(error => next(error))
 })
 
-// Display phonebook information
-app.get('/info', (request, response) => {
+// Phonebook information
+app.get('/info', (request, response, next) => {
   Person.countDocuments({})
     .then(count => {
       response.send(`
@@ -49,15 +44,11 @@ app.get('/info', (request, response) => {
         <p>${new Date()}</p>
       `)
     })
-    .catch(error => {
-      response.status(500).json({
-        error: error.message
-      })
-    })
+    .catch(error => next(error))
 })
 
-// Retrieve an individual contact
-app.get('/api/persons/:id', (request, response) => {
+// Retrieve individual contact
+app.get('/api/persons/:id', (request, response, next) => {
   Person.findById(request.params.id)
     .then(person => {
       if (person) {
@@ -66,18 +57,12 @@ app.get('/api/persons/:id', (request, response) => {
         response.status(404).end()
       }
     })
-    .catch(error => {
-      response.status(400).json({
-        error: 'Invalid ID'
-      })
-    })
+    .catch(error => next(error))
 })
 
-// Exercise 3.14: Save a new contact
-app.post('/api/persons', (request, response) => {
+// Add new contact
+app.post('/api/persons', (request, response, next) => {
   const body = request.body || {}
-
-  console.log('POST request received')
 
   if (typeof body.name !== 'string' ||
       !body.name.trim() ||
@@ -98,29 +83,62 @@ app.post('/api/persons', (request, response) => {
       console.log('Contact successfully saved to MongoDB')
       response.status(201).json(savedPerson)
     })
-    .catch(error => {
-      console.error('Error saving contact:', error.message)
-
-      response.status(500).json({
-        error: 'Failed to save contact'
-      })
-    })
+    .catch(error => next(error))
 })
 
-app.delete('/api/persons/:id', (request, response) => {
+// Delete contact
+app.delete('/api/persons/:id', (request, response, next) => {
   Person.findByIdAndDelete(request.params.id)
     .then(() => {
       console.log('Contact deleted from MongoDB')
       response.status(204).end()
     })
-    .catch(error => {
-      response.status(400).json({
-        error: 'Invalid ID'
-      })
-    })
+    .catch(error => next(error))
 })
 
-// Start the server
+// Unknown endpoint middleware
+const unknownEndpoint = (request, response) => {
+  response.status(404).json({
+    error: 'unknown endpoint'
+  })
+}
+
+app.use(unknownEndpoint)
+
+// Error handler middleware
+const errorHandler = (error, request, response, next) => {
+  console.error(error.message)
+
+  if (response.headersSent) {
+    return next(error)
+  }
+
+  if (error.name === 'CastError') {
+    return response.status(400).json({
+      error: 'malformatted id'
+    })
+  }
+
+  if (error.name === 'ValidationError') {
+    return response.status(400).json({
+      error: error.message
+    })
+  }
+
+  if (error.type === 'entity.parse.failed') {
+    return response.status(400).json({
+      error: 'invalid JSON'
+    })
+  }
+
+  return response.status(500).json({
+    error: 'internal server error'
+  })
+}
+
+app.use(errorHandler)
+
+// Start server
 const PORT = process.env.PORT || 3001
 
 const server = app.listen(PORT)
