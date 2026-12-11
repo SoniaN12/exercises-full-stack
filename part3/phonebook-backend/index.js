@@ -1,12 +1,13 @@
 
 const express = require('express')
 const morgan = require('morgan')
+const cors = require('cors')
 
 const app = express()
 
+app.use(cors())
 app.use(express.json())
 
-// Exercise 3.8: Custom Morgan token
 morgan.token('body', (request) => {
   if (request.method === 'POST') {
     return JSON.stringify(request.body)

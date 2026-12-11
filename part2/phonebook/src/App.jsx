@@ -14,74 +14,77 @@ const Notification = ({ message, type }) => {
   )
 }
 
-const Filter = (props) => {
-  return (
+const Filter = ({ filter, handleFilterChange }) => (
+  <div>
+    filter shown with
+    <input
+      value={filter}
+      onChange={handleFilterChange}
+    />
+  </div>
+)
+
+const PersonForm = ({
+  addPerson,
+  newName,
+  newNumber,
+  handleNameChange,
+  handleNumberChange
+}) => (
+  <form onSubmit={addPerson}>
     <div>
-      filter shown with: <input
-        value={props.filter}
-        onChange={props.handleFilterChange}
+      name:
+      <input
+        value={newName}
+        onChange={handleNameChange}
       />
     </div>
-  )
-}
 
-const PersonForm = (props) => {
-  return (
-    <form onSubmit={props.addPerson}>
-      <div>
-        name: <input
-          value={props.newName}
-          onChange={props.handleNameChange}
-        />
-      </div>
-
-      <div>
-        number: <input
-          value={props.newNumber}
-          onChange={props.handleNumberChange}
-        />
-      </div>
-
-      <div>
-        <button type="submit">add</button>
-      </div>
-    </form>
-  )
-}
-
-const Persons = (props) => {
-  return (
     <div>
-      {props.persons.map(person =>
-        <p key={person.id}>
-          {person.name} {person.number}{' '}
-
-          <button onClick={() => props.deletePerson(person)}>
-            delete
-          </button>
-        </p>
-      )}
+      number:
+      <input
+        value={newNumber}
+        onChange={handleNumberChange}
+      />
     </div>
-  )
-}
+
+    <div>
+      <button type="submit">add</button>
+    </div>
+  </form>
+)
+
+const Persons = ({ persons, deletePerson }) => (
+  <div>
+    {persons.map(person => (
+      <p key={person.id}>
+        {person.name} {person.number}{' '}
+        <button onClick={() => deletePerson(person)}>
+          delete
+        </button>
+      </p>
+    ))}
+  </div>
+)
 
 const App = () => {
   const [persons, setPersons] = useState([])
   const [newName, setNewName] = useState('')
   const [newNumber, setNewNumber] = useState('')
   const [filter, setFilter] = useState('')
+
   const [message, setMessage] = useState(null)
   const [messageType, setMessageType] = useState('success')
 
-  const notificationTimer = useRef(null)
+  const timer = useRef(null)
 
   const showNotification = (text, type = 'success') => {
-    clearTimeout(notificationTimer.current)
+    clearTimeout(timer.current)
 
     setMessage(text)
     setMessageType(type)
 
-    notificationTimer.current = setTimeout(() => {
+    timer.current = setTimeout(() => {
       setMessage(null)
     }, 5000)
   }
@@ -94,14 +97,12 @@ const App = () => {
       })
       .catch(error => {
         console.error(error)
-
-        showNotification(
-          'Failed to load phonebook contacts',
-          'error'
-        )
+        showNotification('Failed to load contacts', 'error')
       })
+  }, [])
 
-    return () => clearTimeout(notificationTimer.current)
+  useEffect(() => {
+    return () => clearTimeout(timer.current)
   }, [])
 
   const handleNameChange = (event) => {
@@ -119,64 +120,6 @@ const App = () => {
   const addPerson = (event) => {
     event.preventDefault()
 
-    const existingPerson = persons.find(
-      person => person.name === newName
-    )
-
-    if (existingPerson) {
-      const confirmed = window.confirm(
-        `${newName} is already added to phonebook, replace the old number with a new one?`
-      )
-
-      if (confirmed) {
-        const updatedPerson = {
-          ...existingPerson,
-          number: newNumber
-        }
-
-        personService
-          .update(existingPerson.id, updatedPerson)
-          .then(returnedPerson => {
-            setPersons(currentPersons =>
-              currentPersons.map(person =>
-                person.id !== existingPerson.id
-                  ? person
-                  : returnedPerson
-              )
-            )
-
-            showNotification(
-              `Updated ${returnedPerson.name}'s number`,
-              'success'
-            )
-
-            setNewName('')
-            setNewNumber('')
-          })
-          .catch(error => {
-            if (error.response?.status === 404) {
-              showNotification(
-                `Information of ${existingPerson.name} has already been removed from server`,
-                'error'
-              )
-
-              setPersons(currentPersons =>
-                currentPersons.filter(
-                  person => person.id !== existingPerson.id
-                )
-              )
-            } else {
-              showNotification(
-                `Failed to update ${existingPerson.name}'s number`,
-                'error'
-              )
-            }
-          })
-      }
-
-      return
-    }
-
     const personObject = {
       name: newName,
       number: newNumber
@@ -185,60 +128,42 @@ const App = () => {
     personService
       .create(personObject)
       .then(returnedPerson => {
-        setPersons(currentPersons =>
-          currentPersons.concat(returnedPerson)
-        )
-
-        showNotification(
-          `Added ${returnedPerson.name}`,
-          'success'
+        setPersons(previousPersons =>
+          previousPersons.concat(returnedPerson)
         )
 
         setNewName('')
         setNewNumber('')
+
+        showNotification(`Added ${returnedPerson.name}`)
       })
       .catch(error => {
-        console.error(error)
+        const errorMessage =
+          error.response?.data?.error ||
+          'Failed to add contact'
 
-        showNotification(
-          `Failed to add ${personObject.name}`,
-          'error'
-        )
+        showNotification(errorMessage, 'error')
       })
   }
 
   const deletePerson = (person) => {
-    if (window.confirm(`Delete ${person.name}?`)) {
-      personService
-        .remove(person.id)
-        .then(() => {
-          setPersons(currentPersons =>
-            currentPersons.filter(p => p.id !== person.id)
-          )
-
-          showNotification(
-            `Deleted ${person.name}`,
-            'success'
-          )
-        })
-        .catch(error => {
-          if (error.response?.status === 404) {
-            showNotification(
-              `Information of ${person.name} has already been removed from server`,
-              'error'
-            )
-
-            setPersons(currentPersons =>
-              currentPersons.filter(p => p.id !== person.id)
-            )
-          } else {
-            showNotification(
-              `Failed to delete ${person.name}`,
-              'error'
-            )
-          }
-        })
+    if (!window.confirm(`Delete ${person.name}?`)) {
+      return
     }
+
+    personService
+      .remove(person.id)
+      .then(() => {
+        setPersons(previousPersons =>
+          previousPersons.filter(p => p.id !== person.id)
+        )
+
+        showNotification(`Deleted ${person.name}`)
+      })
+      .catch(error => {
+        console.error(error)
+        showNotification('Failed to delete contact', 'error')
+      })
   }
 
   const personsToShow = persons.filter(person =>
