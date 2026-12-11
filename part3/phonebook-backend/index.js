@@ -107,6 +107,19 @@ app.post('/api/persons', (request, response) => {
     })
 })
 
+app.delete('/api/persons/:id', (request, response) => {
+  Person.findByIdAndDelete(request.params.id)
+    .then(() => {
+      console.log('Contact deleted from MongoDB')
+      response.status(204).end()
+    })
+    .catch(error => {
+      response.status(400).json({
+        error: 'Invalid ID'
+      })
+    })
+})
+
 // Start the server
 const PORT = process.env.PORT || 3001
 
