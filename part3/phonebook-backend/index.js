@@ -96,6 +96,43 @@ app.delete('/api/persons/:id', (request, response, next) => {
     .catch(error => next(error))
 })
 
+// Update existing contact
+app.put('/api/persons/:id', (request, response, next) => {
+  const body = request.body || {}
+
+  if (typeof body.name !== 'string' ||
+      !body.name.trim() ||
+      typeof body.number !== 'string' ||
+      !body.number.trim()) {
+    return response.status(400).json({
+      error: 'name or number is missing'
+    })
+  }
+
+  const person = {
+    name: body.name.trim(),
+    number: body.number.trim()
+  }
+
+  Person.findByIdAndUpdate(
+    request.params.id,
+    person,
+    {
+      new: true,
+      runValidators: true
+    }
+  )
+    .then(updatedPerson => {
+      if (updatedPerson) {
+        console.log('Contact updated in MongoDB')
+        response.json(updatedPerson)
+      } else {
+        response.status(404).end()
+      }
+    })
+    .catch(error => next(error))
+})
+
 // Unknown endpoint middleware
 const unknownEndpoint = (request, response) => {
   response.status(404).json({
