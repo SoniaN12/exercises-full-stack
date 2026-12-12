@@ -1,6 +1,9 @@
 
 import { useState, useEffect } from 'react'
+
 import Blog from './components/Blog'
+import BlogForm from './components/BlogForm'
+
 import blogService from './services/blogs'
 import loginService from './services/login'
 
@@ -10,7 +13,7 @@ const App = () => {
   const [password, setPassword] = useState('')
   const [user, setUser] = useState(null)
 
-  // Fetch blogs from the backend
+  // Retrieve blogs
   useEffect(() => {
     const fetchBlogs = async () => {
       try {
@@ -24,7 +27,7 @@ const App = () => {
     fetchBlogs()
   }, [])
 
-  // Exercise 5.2: Restore saved login
+  // Restore saved login
   useEffect(() => {
     const loggedUserJSON = window.localStorage.getItem(
       'loggedBlogappUser'
@@ -33,14 +36,18 @@ const App = () => {
     if (loggedUserJSON) {
       try {
         const savedUser = JSON.parse(loggedUserJSON)
+
         setUser(savedUser)
+        blogService.setToken(savedUser.token)
       } catch (error) {
-        window.localStorage.removeItem('loggedBlogappUser')
+        window.localStorage.removeItem(
+          'loggedBlogappUser'
+        )
       }
     }
   }, [])
 
-  // Login functionality
+  // Login
   const handleLogin = async event => {
     event.preventDefault()
 
@@ -50,11 +57,12 @@ const App = () => {
         password
       })
 
-      // Save user details in local storage
       window.localStorage.setItem(
         'loggedBlogappUser',
         JSON.stringify(loggedInUser)
       )
+
+      blogService.setToken(loggedInUser.token)
 
       setUser(loggedInUser)
       setUsername('')
@@ -64,18 +72,39 @@ const App = () => {
     }
   }
 
-  // Exercise 5.2: Logout functionality
+  // Logout
   const handleLogout = () => {
     window.localStorage.removeItem(
       'loggedBlogappUser'
     )
+
+    blogService.setToken(null)
 
     setUser(null)
     setUsername('')
     setPassword('')
   }
 
-  // Display login form when logged out
+  // Exercise 5.3: Create a blog
+  const addBlog = async newBlog => {
+    try {
+      const savedBlog = await blogService.create(
+        newBlog
+      )
+
+      setBlogs(previousBlogs =>
+        previousBlogs.concat(savedBlog)
+      )
+
+      return true
+    } catch (error) {
+      console.error('Failed to create blog', error)
+
+      return false
+    }
+  }
+
+  // Login page
   if (user === null) {
     return (
       <div>
@@ -111,7 +140,7 @@ const App = () => {
     )
   }
 
-  // Display blogs when logged in
+  // Blog page
   return (
     <div>
       <h2>Blogs</h2>
@@ -122,6 +151,10 @@ const App = () => {
           Logout
         </button>
       </p>
+
+      <BlogForm createBlog={addBlog} />
+
+      <h2>Blog list</h2>
 
       {blogs.map(blog =>
         <Blog key={blog.id} blog={blog} />
