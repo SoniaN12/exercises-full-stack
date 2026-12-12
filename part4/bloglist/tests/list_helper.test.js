@@ -63,3 +63,33 @@ describe('total likes', () => {
     assert.strictEqual(result, 36)
   })
 })
+
+describe('favorite blog', () => {
+  test('of empty list is null', () => {
+    const result = listHelper.favoriteBlog([])
+    assert.strictEqual(result, null)
+  })
+
+  test('of a list with one blog is that blog', () => {
+    const result = listHelper.favoriteBlog([blogs[0]])
+
+    assert.deepStrictEqual(result, blogs[0])
+  })
+
+  test('returns the blog with the most likes', () => {
+    const result = listHelper.favoriteBlog(blogs)
+
+    assert.deepStrictEqual(result, blogs[2])
+  })
+
+  test('returns one favorite when likes are tied', () => {
+    const tiedBlogs = [
+      { title: 'Blog A', likes: 10 },
+      { title: 'Blog B', likes: 10 }
+    ]
+
+    const result = listHelper.favoriteBlog(tiedBlogs)
+
+    assert.deepStrictEqual(result, tiedBlogs[0])
+  })
+})
