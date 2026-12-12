@@ -134,3 +134,45 @@ describe('most blogs', () => {
     )
   })
 })
+
+describe('most likes', () => {
+  test('of empty list is null', () => {
+    const result = listHelper.mostLikes([])
+
+    assert.strictEqual(result, null)
+  })
+
+  test('of a list with one blog', () => {
+    const result = listHelper.mostLikes([blogs[0]])
+
+    assert.deepStrictEqual(result, {
+      author: 'Michael Chan',
+      likes: 7
+    })
+  })
+
+  test('returns the author with the most total likes', () => {
+    const result = listHelper.mostLikes(blogs)
+
+    assert.deepStrictEqual(result, {
+      author: 'Edsger W. Dijkstra',
+      likes: 17
+    })
+  })
+
+  test('returns one author when total likes are tied', () => {
+    const tiedBlogs = [
+      { author: 'Author A', likes: 5 },
+      { author: 'Author A', likes: 5 },
+      { author: 'Author B', likes: 10 }
+    ]
+
+    const result = listHelper.mostLikes(tiedBlogs)
+
+    assert.strictEqual(result.likes, 10)
+
+    assert.ok(
+      ['Author A', 'Author B'].includes(result.author)
+    )
+  })
+})
