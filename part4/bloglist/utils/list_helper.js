@@ -1,3 +1,6 @@
+
+const _ = require('lodash')
+
 const dummy = (blogs) => {
   return 1
 }
@@ -18,8 +21,25 @@ const favoriteBlog = (blogs) => {
   })
 }
 
+const mostBlogs = (blogs) => {
+  if (blogs.length === 0) {
+    return null
+  }
+
+  const authorCounts = _.countBy(blogs, 'author')
+
+  const authors = Object.entries(authorCounts)
+    .map(([author, count]) => ({
+      author: author,
+      blogs: count
+    }))
+
+  return _.maxBy(authors, 'blogs')
+}
+
 module.exports = {
   dummy,
   totalLikes,
-  favoriteBlog
+  favoriteBlog,
+  mostBlogs
 }
