@@ -1,8 +1,9 @@
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 import Blog from './components/Blog'
 import BlogForm from './components/BlogForm'
+import Notification from './components/Notification'
 
 import blogService from './services/blogs'
 import loginService from './services/login'
@@ -13,18 +14,48 @@ const App = () => {
   const [password, setPassword] = useState('')
   const [user, setUser] = useState(null)
 
+  const [notification, setNotification] =
+    useState(null)
+
+  const notificationTimer = useRef(null)
+
+  // Exercise 5.4: Display notifications
+  const showNotification = (
+    message,
+    type = 'success'
+  ) => {
+    clearTimeout(notificationTimer.current)
+
+    setNotification({
+      message,
+      type
+    })
+
+    notificationTimer.current = setTimeout(() => {
+      setNotification(null)
+    }, 5000)
+  }
+
   // Retrieve blogs
   useEffect(() => {
     const fetchBlogs = async () => {
       try {
         const blogs = await blogService.getAll()
+
         setBlogs(blogs)
       } catch (error) {
-        console.error('Failed to fetch blogs', error)
+        showNotification(
+          'Failed to load blogs',
+          'error'
+        )
       }
     }
 
     fetchBlogs()
+
+    return () => {
+      clearTimeout(notificationTimer.current)
+    }
   }, [])
 
   // Restore saved login
@@ -67,8 +98,16 @@ const App = () => {
       setUser(loggedInUser)
       setUsername('')
       setPassword('')
+
+      showNotification(
+        `Welcome ${loggedInUser.name || loggedInUser.username}`
+      )
     } catch (error) {
-      console.error('Login failed', error)
+      showNotification(
+        error.response?.data?.error ||
+          'Login failed. Please try again.',
+        'error'
+      )
     }
   }
 
@@ -83,9 +122,12 @@ const App = () => {
     setUser(null)
     setUsername('')
     setPassword('')
+
+    clearTimeout(notificationTimer.current)
+    setNotification(null)
   }
 
-  // Exercise 5.3: Create a blog
+  // Create a blog
   const addBlog = async newBlog => {
     try {
       const savedBlog = await blogService.create(
@@ -96,9 +138,26 @@ const App = () => {
         previousBlogs.concat(savedBlog)
       )
 
+      showNotification(
+        `A new blog ${savedBlog.title} by ${savedBlog.author} added`
+      )
+
       return true
     } catch (error) {
-      console.error('Failed to create blog', error)
+      if (error.response?.status === 401) {
+        handleLogout()
+
+        showNotification(
+          'Session expired. Please log in again.',
+          'error'
+        )
+      } else {
+        showNotification(
+          error.response?.data?.error ||
+            'Failed to create blog',
+          'error'
+        )
+      }
 
       return false
     }
@@ -110,26 +169,37 @@ const App = () => {
       <div>
         <h2>Log in to application</h2>
 
+        <Notification
+          notification={notification}
+        />
+
         <form onSubmit={handleLogin}>
           <div>
-            Username:
-            <input
-              value={username}
-              onChange={({ target }) =>
-                setUsername(target.value)
-              }
-            />
+            <label>
+              Username:
+              <input
+                type="text"
+                name="Username"
+                value={username}
+                onChange={({ target }) =>
+                  setUsername(target.value)
+                }
+              />
+            </label>
           </div>
 
           <div>
-            Password:
-            <input
-              type="password"
-              value={password}
-              onChange={({ target }) =>
-                setPassword(target.value)
-              }
-            />
+            <label>
+              Password:
+              <input
+                type="password"
+                name="Password"
+                value={password}
+                onChange={({ target }) =>
+                  setPassword(target.value)
+                }
+              />
+            </label>
           </div>
 
           <button type="submit">
@@ -144,6 +214,10 @@ const App = () => {
   return (
     <div>
       <h2>Blogs</h2>
+
+      <Notification
+        notification={notification}
+      />
 
       <p>
         {user.name || user.username} logged in{' '}

@@ -1,0 +1,58 @@
+
+body {
+  font-family: Arial, sans-serif;
+  margin: 30px;
+  background-color: white;
+  color: #222222;
+}
+
+form div {
+  margin-bottom: 10px;
+}
+
+input {
+  padding: 6px;
+  margin-left: 8px;
+  border: 1px solid #aaaaaa;
+  border-radius: 4px;
+}
+
+button {
+  padding: 6px 12px;
+  margin-top: 5px;
+  cursor: pointer;
+  border: 1px solid #aaaaaa;
+  border-radius: 4px;
+  background-color: #eeeeee;
+}
+
+button:hover {
+  background-color: #dddddd;
+}
+
+.notification {
+  padding: 12px;
+  margin-bottom: 20px;
+  border: 2px solid;
+  border-radius: 5px;
+  font-size: 16px;
+}
+
+.success {
+  color: green;
+  background-color: #e8f5e9;
+  border-color: green;
+}
+
+.error {
+  color: red;
+  background-color: #ffebee;
+  border-color: red;
+}
+
+.blog {
+  padding: 10px;
+  margin-bottom: 8px;
+  border: 1px solid #cccccc;
+  border-radius: 4px;
+}
