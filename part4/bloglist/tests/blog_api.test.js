@@ -84,6 +84,24 @@ test('a valid blog can be added', async () => {
   assert.strictEqual(savedBlog.likes, newBlog.likes)
 })
 
+test('likes default to zero when missing', async () => {
+  const newBlog = {
+    title: 'Learning JavaScript',
+    author: 'Test Author',
+    url: 'https://example.com/javascript'
+  }
+
+  const response = await api
+    .post('/api/blogs')
+    .send(newBlog)
+    .expect(201)
+
+  assert.strictEqual(response.body.likes, 0)
+
+  const savedBlog = await Blog.findById(response.body.id)
+
+  assert.strictEqual(savedBlog.likes, 0)
+})
 
 after(async () => {
   await mongoose.connection.close()
