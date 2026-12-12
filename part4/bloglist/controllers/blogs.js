@@ -2,16 +2,15 @@
 const blogsRouter = require('express').Router()
 const Blog = require('../models/blog')
 const User = require('../models/user')
-const logger = require('../utils/logger')
+const middleware = require('../utils/middleware')
 
-// GET all blogs
+// Retrieve all blogs
 blogsRouter.get('/', async (request, response, next) => {
   try {
-    const blogs = await Blog.find({})
-      .populate('user', {
-        username: 1,
-        name: 1
-      })
+    const blogs = await Blog.find({}).populate(
+      'user',
+      { username: 1, name: 1 }
+    )
 
     response.json(blogs)
   } catch (error) {
@@ -19,65 +18,75 @@ blogsRouter.get('/', async (request, response, next) => {
   }
 })
 
-// POST a new blog
-blogsRouter.post('/', async (request, response, next) => {
-  try {
-    const body = request.body
+// Exercise 4.19: Authenticated blog creation
+blogsRouter.post(
+  '/',
+  middleware.userExtractor,
+  async (request, response, next) => {
+    try {
+      const body = request.body
+      const user = request.user
 
-    const user = await User.findOne({})
-
-    if (!user) {
-      return response.status(400).json({
-        error: 'Create a user before adding a blog'
+      const blog = new Blog({
+        title: body.title,
+        author: body.author,
+        url: body.url,
+        likes: body.likes,
+        user: user._id
       })
+
+      const savedBlog = await blog.save()
+
+      user.blogs = user.blogs.concat(savedBlog._id)
+
+      await user.save()
+
+      response.status(201).json(savedBlog)
+    } catch (error) {
+      next(error)
     }
-
-    const blog = new Blog({
-      title: body.title,
-      author: body.author,
-      url: body.url,
-      likes: body.likes,
-      user: user._id
-    })
-
-    const savedBlog = await blog.save()
-
-    user.blogs = user.blogs.concat(savedBlog._id)
-
-    await user.save()
-
-    logger.info('Blog successfully saved')
-
-    response.status(201).json(savedBlog)
-  } catch (error) {
-    next(error)
   }
-})
+)
 
-// DELETE a blog
-blogsRouter.delete('/:id', async (request, response, next) => {
-  try {
-    const deletedBlog = await Blog.findByIdAndDelete(
-      request.params.id
-    )
+// Exercise 4.21: Only the creator can delete a blog
+blogsRouter.delete(
+  '/:id',
+  middleware.userExtractor,
+  async (request, response, next) => {
+    try {
+      const blog = await Blog.findById(request.params.id)
 
-    if (!deletedBlog) {
-      return response.status(404).end()
-    }
+      if (!blog) {
+        return response.status(404).json({
+          error: 'Blog not found'
+        })
+      }
 
-    if (deletedBlog.user) {
-      await User.findByIdAndUpdate(deletedBlog.user, {
-        $pull: { blogs: deletedBlog._id }
+      const user = request.user
+
+      if (
+        !blog.user ||
+        blog.user.toString() !== user._id.toString()
+      ) {
+        return response.status(403).json({
+          error: 'Only the creator can delete this blog'
+        })
+      }
+
+      await Blog.findByIdAndDelete(blog._id)
+
+      await User.findByIdAndUpdate(user._id, {
+        $pull: { blogs: blog._id }
       })
+
+      response.status(204).end()
+    } catch (error) {
+      next(error)
     }
-
-    response.status(204).end()
-  } catch (error) {
-    next(error)
   }
-})
+)
 
-// PUT - Update a blog
+// Update a blog
 blogsRouter.put('/:id', async (request, response, next) => {
   try {
     const body = request.body
@@ -112,7 +121,9 @@ blogsRouter.put('/:id', async (request, response, next) => {
     })
 
     if (!updatedBlog) {
-      return response.status(404).end()
+      return response.status(404).json({
+        error: 'Blog not found'
+      })
     }
 
     response.json(updatedBlog)

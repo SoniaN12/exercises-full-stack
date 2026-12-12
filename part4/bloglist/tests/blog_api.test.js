@@ -4,6 +4,7 @@ const assert = require('node:assert')
 const mongoose = require('mongoose')
 const supertest = require('supertest')
 const bcrypt = require('bcrypt')
+const jwt = require('jsonwebtoken')
 
 const app = require('../app')
 const Blog = require('../models/blog')
@@ -12,6 +13,8 @@ const helper = require('./test_helper')
 
 const api = supertest(app)
 
+let token
+
 before(async () => {
   await app.databaseConnection
 
@@ -19,6 +22,8 @@ before(async () => {
     mongoose.connection.name,
     'bloglist_test'
   )
+
+  assert.ok(process.env.SECRET)
 
   await User.init()
 })
@@ -32,7 +37,10 @@ beforeEach(async () => {
   await Blog.deleteMany({})
   await User.deleteMany({})
 
-  const passwordHash = await bcrypt.hash('testPassword', 10)
+  const passwordHash = await bcrypt.hash(
+    'testPassword',
+    10
+  )
 
   const user = await new User({
     username: 'testuser',
@@ -50,10 +58,18 @@ beforeEach(async () => {
   user.blogs = blogs.map(blog => blog._id)
 
   await user.save()
+
+  token = jwt.sign(
+    {
+      username: user.username,
+      id: user._id.toString()
+    },
+    process.env.SECRET,
+    { expiresIn: '1h' }
+  )
 })
 
-// Exercise 4.8
-// Test 1: Blogs are returned as JSON
+// Test 1
 test('blogs are returned as JSON', async () => {
   await api
     .get('/api/blogs')
@@ -61,7 +77,7 @@ test('blogs are returned as JSON', async () => {
     .expect('Content-Type', /application\/json/)
 })
 
-// Test 2: All blogs are returned
+// Test 2
 test('all blogs are returned', async () => {
   const response = await api.get('/api/blogs')
 
@@ -71,8 +87,7 @@ test('all blogs are returned', async () => {
   )
 })
 
-// Exercise 4.9
-// Test 3: Blog identifier
+// Test 3
 test('blog identifier is named id', async () => {
   const response = await api.get('/api/blogs')
 
@@ -82,8 +97,7 @@ test('blog identifier is named id', async () => {
   })
 })
 
-// Exercise 4.10
-// Test 4: Create a valid blog
+// Test 4
 test('a valid blog can be added', async () => {
   const newBlog = {
     title: 'Learning Full Stack Development',
@@ -94,6 +108,7 @@ test('a valid blog can be added', async () => {
 
   await api
     .post('/api/blogs')
+    .set('Authorization', `Bearer ${token}`)
     .send(newBlog)
     .expect(201)
     .expect('Content-Type', /application\/json/)
@@ -116,7 +131,6 @@ test('a valid blog can be added', async () => {
   assert.strictEqual(savedBlog.url, newBlog.url)
   assert.strictEqual(savedBlog.likes, newBlog.likes)
 
-  // Exercise 4.17: Verify the creator relationship
   const user = await User.findOne({
     username: 'testuser'
   })
@@ -133,8 +147,7 @@ test('a valid blog can be added', async () => {
   )
 })
 
-// Exercise 4.11
-// Test 5: Default likes
+// Test 5
 test('likes default to zero when missing', async () => {
   const newBlog = {
     title: 'Learning JavaScript',
@@ -144,6 +157,7 @@ test('likes default to zero when missing', async () => {
 
   const response = await api
     .post('/api/blogs')
+    .set('Authorization', `Bearer ${token}`)
     .send(newBlog)
     .expect(201)
 
@@ -156,58 +170,50 @@ test('likes default to zero when missing', async () => {
   assert.strictEqual(savedBlog.likes, 0)
 })
 
-// Exercise 4.12
-// Test 6: Missing title
+// Test 6
 test('blog without title is not added', async () => {
-  const newBlog = {
-    author: 'Test Author',
-    url: 'https://example.com/blog',
-    likes: 5
-  }
-
   await api
     .post('/api/blogs')
-    .send(newBlog)
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      author: 'Test Author',
+      url: 'https://example.com/blog',
+      likes: 5
+    })
     .expect(400)
 
-  const blogsAtEnd = await helper.blogsInDb()
-
   assert.strictEqual(
-    blogsAtEnd.length,
+    await Blog.countDocuments({}),
     helper.initialBlogs.length
   )
 })
 
-// Test 7: Missing URL
+// Test 7
 test('blog without url is not added', async () => {
-  const newBlog = {
-    title: 'Blog Without URL',
-    author: 'Test Author',
-    likes: 5
-  }
-
   await api
     .post('/api/blogs')
-    .send(newBlog)
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      title: 'Blog Without URL',
+      author: 'Test Author',
+      likes: 5
+    })
     .expect(400)
 
-  const blogsAtEnd = await helper.blogsInDb()
-
   assert.strictEqual(
-    blogsAtEnd.length,
+    await Blog.countDocuments({}),
     helper.initialBlogs.length
   )
 })
 
-// Exercise 4.13
-// Test 8: Delete a blog
-test('a blog can be deleted', async () => {
+// Test 8
+test('a blog can be deleted by its creator', async () => {
   const blogsAtStart = await helper.blogsInDb()
-
   const blogToDelete = blogsAtStart[0]
 
   await api
     .delete(`/api/blogs/${blogToDelete.id}`)
+    .set('Authorization', `Bearer ${token}`)
     .expect(204)
 
   const blogsAtEnd = await helper.blogsInDb()
@@ -217,35 +223,43 @@ test('a blog can be deleted', async () => {
     blogsAtStart.length - 1
   )
 
-  const ids = blogsAtEnd.map(blog => blog.id)
+  assert.ok(
+    !blogsAtEnd.some(
+      blog => blog.id === blogToDelete.id
+    )
+  )
 
-  assert.ok(!ids.includes(blogToDelete.id))
+  const user = await User.findOne({
+    username: 'testuser'
+  })
+
+  assert.ok(
+    !user.blogs.some(
+      id => id.toString() === blogToDelete.id
+    )
+  )
 })
 
-// Test 9: Delete nonexistent blog
+// Test 9
 test('deleting a nonexistent blog returns 404', async () => {
   const nonexistentId =
     new mongoose.Types.ObjectId().toString()
 
   await api
     .delete(`/api/blogs/${nonexistentId}`)
+    .set('Authorization', `Bearer ${token}`)
     .expect(404)
 
-  const blogsAtEnd = await helper.blogsInDb()
-
   assert.strictEqual(
-    blogsAtEnd.length,
+    await Blog.countDocuments({}),
     helper.initialBlogs.length
   )
 })
 
-// Exercise 4.14
-// Test 10: Update likes
+// Test 10
 test('the likes of a blog can be updated', async () => {
   const blogsAtStart = await helper.blogsInDb()
-
   const blogToUpdate = blogsAtStart[0]
-
   const updatedLikes = blogToUpdate.likes + 1
 
   const response = await api
@@ -259,10 +273,8 @@ test('the likes of a blog can be updated', async () => {
     updatedLikes
   )
 
-  const blogsAtEnd = await helper.blogsInDb()
-
-  const updatedBlog = blogsAtEnd.find(
-    blog => blog.id === blogToUpdate.id
+  const updatedBlog = await Blog.findById(
+    blogToUpdate.id
   )
 
   assert.strictEqual(updatedBlog.likes, updatedLikes)
@@ -271,15 +283,14 @@ test('the likes of a blog can be updated', async () => {
   assert.strictEqual(updatedBlog.url, blogToUpdate.url)
 
   assert.strictEqual(
-    blogsAtEnd.length,
+    await Blog.countDocuments({}),
     blogsAtStart.length
   )
 })
 
-// Test 11: Update blog information
+// Test 11
 test('blog information can be updated', async () => {
   const blogsAtStart = await helper.blogsInDb()
-
   const blogToUpdate = blogsAtStart[0]
 
   const updatedData = {
@@ -294,10 +305,8 @@ test('blog information can be updated', async () => {
     .send(updatedData)
     .expect(200)
 
-  const blogsAtEnd = await helper.blogsInDb()
-
-  const updatedBlog = blogsAtEnd.find(
-    blog => blog.id === blogToUpdate.id
+  const updatedBlog = await Blog.findById(
+    blogToUpdate.id
   )
 
   assert.strictEqual(updatedBlog.title, updatedData.title)
@@ -306,7 +315,7 @@ test('blog information can be updated', async () => {
   assert.strictEqual(updatedBlog.likes, updatedData.likes)
 })
 
-// Test 12: Update nonexistent blog
+// Test 12
 test('updating a nonexistent blog returns 404', async () => {
   const nonexistentId =
     new mongoose.Types.ObjectId().toString()
@@ -315,6 +324,95 @@ test('updating a nonexistent blog returns 404', async () => {
     .put(`/api/blogs/${nonexistentId}`)
     .send({ likes: 20 })
     .expect(404)
+})
+
+// Exercise 4.23
+// Test 13
+test('creating a blog without a token returns 401', async () => {
+  const newBlog = {
+    title: 'Unauthorized Blog',
+    author: 'Test Author',
+    url: 'https://example.com/unauthorized',
+    likes: 5
+  }
+
+  await api
+    .post('/api/blogs')
+    .send(newBlog)
+    .expect(401)
+
+  assert.strictEqual(
+    await Blog.countDocuments({}),
+    helper.initialBlogs.length
+  )
+})
+
+// Test 14
+test('creating a blog with an invalid token returns 401', async () => {
+  await api
+    .post('/api/blogs')
+    .set('Authorization', 'Bearer invalidtoken')
+    .send({
+      title: 'Invalid Token Blog',
+      author: 'Test Author',
+      url: 'https://example.com/invalid',
+      likes: 5
+    })
+    .expect(401)
+
+  assert.strictEqual(
+    await Blog.countDocuments({}),
+    helper.initialBlogs.length
+  )
+})
+
+// Test 15
+test('deleting a blog without a token returns 401', async () => {
+  const blogs = await helper.blogsInDb()
+
+  await api
+    .delete(`/api/blogs/${blogs[0].id}`)
+    .expect(401)
+
+  assert.strictEqual(
+    await Blog.countDocuments({}),
+    helper.initialBlogs.length
+  )
+})
+
+// Test 16
+test('another user cannot delete a blog', async () => {
+  const passwordHash = await bcrypt.hash(
+    'anotherPassword',
+    10
+  )
+
+  const anotherUser = await new User({
+    username: 'anotheruser',
+    name: 'Another User',
+    passwordHash
+  }).save()
+
+  const anotherToken = jwt.sign(
+    {
+      username: anotherUser.username,
+      id: anotherUser._id.toString()
+    },
+    process.env.SECRET,
+    { expiresIn: '1h' }
+  )
+
+  const blogs = await helper.blogsInDb()
+
+  await api
+    .delete(`/api/blogs/${blogs[0].id}`)
+    .set('Authorization', `Bearer ${anotherToken}`)
+    .expect(403)
+
+  assert.strictEqual(
+    await Blog.countDocuments({}),
+    helper.initialBlogs.length
+  )
 })
 
 after(async () => {
