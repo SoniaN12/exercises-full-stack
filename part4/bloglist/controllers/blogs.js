@@ -3,14 +3,18 @@ const blogsRouter = require('express').Router()
 const Blog = require('../models/blog')
 const logger = require('../utils/logger')
 
-blogsRouter.get('/', (request, response, next) => {
-  Blog.find({})
-    .then(blogs => {
-      response.json(blogs)
-    })
-    .catch(error => next(error))
+// GET all blogs using async/await
+blogsRouter.get('/', async (request, response, next) => {
+  try {
+    const blogs = await Blog.find({})
+
+    response.json(blogs)
+  } catch (error) {
+    next(error)
+  }
 })
 
+// POST a new blog
 blogsRouter.post('/', (request, response, next) => {
   const blog = new Blog(request.body)
 

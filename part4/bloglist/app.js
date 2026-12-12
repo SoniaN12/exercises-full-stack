@@ -10,13 +10,17 @@ const logger = require('./utils/logger')
 
 const app = express()
 
-logger.info('Connecting to MongoDB')
+const connectDatabase = async () => {
+  logger.info('Connecting to MongoDB')
 
-const databaseConnection = mongoose
-  .connect(config.MONGODB_URI, { family: 4 })
-  .then(() => {
-    logger.info('Connected to MongoDB')
+  await mongoose.connect(config.MONGODB_URI, {
+    family: 4
   })
+
+  logger.info('Connected to MongoDB')
+}
+
+app.databaseConnection = connectDatabase()
 
 app.use(cors())
 app.use(express.json())
@@ -26,7 +30,5 @@ app.use('/api/blogs', blogsRouter)
 
 app.use(middleware.unknownEndpoint)
 app.use(middleware.errorHandler)
-
-app.databaseConnection = databaseConnection
 
 module.exports = app
