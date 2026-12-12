@@ -6,6 +6,12 @@ const User = require('../models/user')
 usersRouter.get('/', async (request, response, next) => {
   try {
     const users = await User.find({})
+      .populate('blogs', {
+        title: 1,
+        author: 1,
+        url: 1,
+        likes: 1
+      })
 
     response.json(users)
   } catch (error) {

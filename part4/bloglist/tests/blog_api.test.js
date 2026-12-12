@@ -3,9 +3,11 @@ const { test, before, beforeEach, after } = require('node:test')
 const assert = require('node:assert')
 const mongoose = require('mongoose')
 const supertest = require('supertest')
+const bcrypt = require('bcrypt')
 
 const app = require('../app')
 const Blog = require('../models/blog')
+const User = require('../models/user')
 const helper = require('./test_helper')
 
 const api = supertest(app)
@@ -15,16 +17,43 @@ before(async () => {
 
   assert.strictEqual(
     mongoose.connection.name,
-    'bloglist_test',
-    'Tests must use the bloglist_test database'
+    'bloglist_test'
   )
+
+  await User.init()
 })
 
 beforeEach(async () => {
+  assert.strictEqual(
+    mongoose.connection.name,
+    'bloglist_test'
+  )
+
   await Blog.deleteMany({})
-  await Blog.insertMany(helper.initialBlogs)
+  await User.deleteMany({})
+
+  const passwordHash = await bcrypt.hash('testPassword', 10)
+
+  const user = await new User({
+    username: 'testuser',
+    name: 'Test User',
+    passwordHash
+  }).save()
+
+  const blogs = await Blog.insertMany(
+    helper.initialBlogs.map(blog => ({
+      ...blog,
+      user: user._id
+    }))
+  )
+
+  user.blogs = blogs.map(blog => blog._id)
+
+  await user.save()
 })
 
+// Exercise 4.8
+// Test 1: Blogs are returned as JSON
 test('blogs are returned as JSON', async () => {
   await api
     .get('/api/blogs')
@@ -32,6 +61,7 @@ test('blogs are returned as JSON', async () => {
     .expect('Content-Type', /application\/json/)
 })
 
+// Test 2: All blogs are returned
 test('all blogs are returned', async () => {
   const response = await api.get('/api/blogs')
 
@@ -41,6 +71,8 @@ test('all blogs are returned', async () => {
   )
 })
 
+// Exercise 4.9
+// Test 3: Blog identifier
 test('blog identifier is named id', async () => {
   const response = await api.get('/api/blogs')
 
@@ -50,7 +82,8 @@ test('blog identifier is named id', async () => {
   })
 })
 
-
+// Exercise 4.10
+// Test 4: Create a valid blog
 test('a valid blog can be added', async () => {
   const newBlog = {
     title: 'Learning Full Stack Development',
@@ -82,8 +115,26 @@ test('a valid blog can be added', async () => {
   assert.strictEqual(savedBlog.author, newBlog.author)
   assert.strictEqual(savedBlog.url, newBlog.url)
   assert.strictEqual(savedBlog.likes, newBlog.likes)
+
+  // Exercise 4.17: Verify the creator relationship
+  const user = await User.findOne({
+    username: 'testuser'
+  })
+
+  assert.strictEqual(
+    savedBlog.user.toString(),
+    user._id.toString()
+  )
+
+  assert.ok(
+    user.blogs.some(
+      id => id.toString() === savedBlog.id
+    )
+  )
 })
 
+// Exercise 4.11
+// Test 5: Default likes
 test('likes default to zero when missing', async () => {
   const newBlog = {
     title: 'Learning JavaScript',
@@ -98,11 +149,15 @@ test('likes default to zero when missing', async () => {
 
   assert.strictEqual(response.body.likes, 0)
 
-  const savedBlog = await Blog.findById(response.body.id)
+  const savedBlog = await Blog.findById(
+    response.body.id
+  )
 
   assert.strictEqual(savedBlog.likes, 0)
 })
 
+// Exercise 4.12
+// Test 6: Missing title
 test('blog without title is not added', async () => {
   const newBlog = {
     author: 'Test Author',
@@ -123,6 +178,7 @@ test('blog without title is not added', async () => {
   )
 })
 
+// Test 7: Missing URL
 test('blog without url is not added', async () => {
   const newBlog = {
     title: 'Blog Without URL',
@@ -143,9 +199,8 @@ test('blog without url is not added', async () => {
   )
 })
 
-
 // Exercise 4.13
-
+// Test 8: Delete a blog
 test('a blog can be deleted', async () => {
   const blogsAtStart = await helper.blogsInDb()
 
@@ -167,8 +222,10 @@ test('a blog can be deleted', async () => {
   assert.ok(!ids.includes(blogToDelete.id))
 })
 
+// Test 9: Delete nonexistent blog
 test('deleting a nonexistent blog returns 404', async () => {
-  const nonexistentId = new mongoose.Types.ObjectId().toString()
+  const nonexistentId =
+    new mongoose.Types.ObjectId().toString()
 
   await api
     .delete(`/api/blogs/${nonexistentId}`)
@@ -182,9 +239,8 @@ test('deleting a nonexistent blog returns 404', async () => {
   )
 })
 
-
 // Exercise 4.14
-
+// Test 10: Update likes
 test('the likes of a blog can be updated', async () => {
   const blogsAtStart = await helper.blogsInDb()
 
@@ -210,21 +266,9 @@ test('the likes of a blog can be updated', async () => {
   )
 
   assert.strictEqual(updatedBlog.likes, updatedLikes)
-
-  assert.strictEqual(
-    updatedBlog.title,
-    blogToUpdate.title
-  )
-
-  assert.strictEqual(
-    updatedBlog.author,
-    blogToUpdate.author
-  )
-
-  assert.strictEqual(
-    updatedBlog.url,
-    blogToUpdate.url
-  )
+  assert.strictEqual(updatedBlog.title, blogToUpdate.title)
+  assert.strictEqual(updatedBlog.author, blogToUpdate.author)
+  assert.strictEqual(updatedBlog.url, blogToUpdate.url)
 
   assert.strictEqual(
     blogsAtEnd.length,
@@ -232,6 +276,7 @@ test('the likes of a blog can be updated', async () => {
   )
 })
 
+// Test 11: Update blog information
 test('blog information can be updated', async () => {
   const blogsAtStart = await helper.blogsInDb()
 
@@ -261,8 +306,10 @@ test('blog information can be updated', async () => {
   assert.strictEqual(updatedBlog.likes, updatedData.likes)
 })
 
+// Test 12: Update nonexistent blog
 test('updating a nonexistent blog returns 404', async () => {
-  const nonexistentId = new mongoose.Types.ObjectId().toString()
+  const nonexistentId =
+    new mongoose.Types.ObjectId().toString()
 
   await api
     .put(`/api/blogs/${nonexistentId}`)
