@@ -48,4 +48,48 @@ blogsRouter.delete('/:id', async (request, response, next) => {
   }
 })
 
+// PUT - Update a blog
+blogsRouter.put('/:id', async (request, response, next) => {
+  try {
+    const body = request.body
+
+    const blog = {}
+
+    if (body.title !== undefined) {
+      blog.title = body.title
+    }
+
+    if (body.author !== undefined) {
+      blog.author = body.author
+    }
+
+    if (body.url !== undefined) {
+      blog.url = body.url
+    }
+
+    if (body.likes !== undefined) {
+      blog.likes = body.likes
+    }
+
+    const updatedBlog = await Blog.findByIdAndUpdate(
+      request.params.id,
+      blog,
+      {
+        new: true,
+        runValidators: true
+      }
+    )
+
+    if (!updatedBlog) {
+      return response.status(404).end()
+    }
+
+    logger.info('Blog successfully updated')
+
+    response.json(updatedBlog)
+  } catch (error) {
+    next(error)
+  }
+})
+
 module.exports = blogsRouter

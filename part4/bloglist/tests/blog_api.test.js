@@ -182,6 +182,94 @@ test('deleting a nonexistent blog returns 404', async () => {
   )
 })
 
+
+// Exercise 4.14
+
+test('the likes of a blog can be updated', async () => {
+  const blogsAtStart = await helper.blogsInDb()
+
+  const blogToUpdate = blogsAtStart[0]
+
+  const updatedLikes = blogToUpdate.likes + 1
+
+  const response = await api
+    .put(`/api/blogs/${blogToUpdate.id}`)
+    .send({ likes: updatedLikes })
+    .expect(200)
+    .expect('Content-Type', /application\/json/)
+
+  assert.strictEqual(
+    response.body.likes,
+    updatedLikes
+  )
+
+  const blogsAtEnd = await helper.blogsInDb()
+
+  const updatedBlog = blogsAtEnd.find(
+    blog => blog.id === blogToUpdate.id
+  )
+
+  assert.strictEqual(updatedBlog.likes, updatedLikes)
+
+  assert.strictEqual(
+    updatedBlog.title,
+    blogToUpdate.title
+  )
+
+  assert.strictEqual(
+    updatedBlog.author,
+    blogToUpdate.author
+  )
+
+  assert.strictEqual(
+    updatedBlog.url,
+    blogToUpdate.url
+  )
+
+  assert.strictEqual(
+    blogsAtEnd.length,
+    blogsAtStart.length
+  )
+})
+
+test('blog information can be updated', async () => {
+  const blogsAtStart = await helper.blogsInDb()
+
+  const blogToUpdate = blogsAtStart[0]
+
+  const updatedData = {
+    title: 'Advanced React Development',
+    author: 'Sonia',
+    url: 'https://example.com/advanced-react',
+    likes: 25
+  }
+
+  await api
+    .put(`/api/blogs/${blogToUpdate.id}`)
+    .send(updatedData)
+    .expect(200)
+
+  const blogsAtEnd = await helper.blogsInDb()
+
+  const updatedBlog = blogsAtEnd.find(
+    blog => blog.id === blogToUpdate.id
+  )
+
+  assert.strictEqual(updatedBlog.title, updatedData.title)
+  assert.strictEqual(updatedBlog.author, updatedData.author)
+  assert.strictEqual(updatedBlog.url, updatedData.url)
+  assert.strictEqual(updatedBlog.likes, updatedData.likes)
+})
+
+test('updating a nonexistent blog returns 404', async () => {
+  const nonexistentId = new mongoose.Types.ObjectId().toString()
+
+  await api
+    .put(`/api/blogs/${nonexistentId}`)
+    .send({ likes: 20 })
+    .expect(404)
+})
+
 after(async () => {
   await mongoose.connection.close()
 })
