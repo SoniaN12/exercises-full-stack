@@ -40,6 +40,12 @@ const errorHandler = (error, request, response, next) => {
     })
   }
 
+  if (error.code === 11000) {
+  return response.status(400).json({
+    error: 'Username must be unique'
+  })
+}
+
   response.status(500).json({
     error: 'internal server error'
   })
