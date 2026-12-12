@@ -49,6 +49,42 @@ test('blog identifier is named id', async () => {
     assert.strictEqual(blog._id, undefined)
   })
 })
+
+
+test('a valid blog can be added', async () => {
+  const newBlog = {
+    title: 'Learning Full Stack Development',
+    author: 'Sonia',
+    url: 'https://example.com/fullstack',
+    likes: 20
+  }
+
+  await api
+    .post('/api/blogs')
+    .send(newBlog)
+    .expect(201)
+    .expect('Content-Type', /application\/json/)
+
+  const blogsAtEnd = await helper.blogsInDb()
+
+  assert.strictEqual(
+    blogsAtEnd.length,
+    helper.initialBlogs.length + 1
+  )
+
+  const savedBlog = blogsAtEnd.find(
+    blog => blog.title === newBlog.title
+  )
+
+  assert.ok(savedBlog)
+
+  assert.strictEqual(savedBlog.title, newBlog.title)
+  assert.strictEqual(savedBlog.author, newBlog.author)
+  assert.strictEqual(savedBlog.url, newBlog.url)
+  assert.strictEqual(savedBlog.likes, newBlog.likes)
+})
+
+
 after(async () => {
   await mongoose.connection.close()
 })
