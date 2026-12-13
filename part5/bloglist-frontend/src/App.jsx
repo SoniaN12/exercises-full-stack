@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Blog from './components/Blog'
 import BlogForm from './components/BlogForm'
 import Notification from './components/Notification'
+import Togglable from './components/Togglable'
 
 import blogService from './services/blogs'
 import loginService from './services/login'
@@ -13,17 +14,15 @@ const App = () => {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [user, setUser] = useState(null)
-
-  const [notification, setNotification] =
-    useState(null)
+  const [notification, setNotification] = useState(null)
 
   const notificationTimer = useRef(null)
 
-  // Exercise 5.4: Display notifications
-  const showNotification = (
-    message,
-    type = 'success'
-  ) => {
+  // Exercise 5.5: Control blog form visibility
+  const blogFormRef = useRef(null)
+
+  // Display notifications
+  const showNotification = (message, type = 'success') => {
     clearTimeout(notificationTimer.current)
 
     setNotification({
@@ -36,12 +35,11 @@ const App = () => {
     }, 5000)
   }
 
-  // Retrieve blogs
+  // Retrieve blogs from the backend
   useEffect(() => {
     const fetchBlogs = async () => {
       try {
         const blogs = await blogService.getAll()
-
         setBlogs(blogs)
       } catch (error) {
         showNotification(
@@ -78,7 +76,7 @@ const App = () => {
     }
   }, [])
 
-  // Login
+  // Login functionality
   const handleLogin = async event => {
     event.preventDefault()
 
@@ -111,7 +109,7 @@ const App = () => {
     }
   }
 
-  // Logout
+  // Logout functionality
   const handleLogout = () => {
     window.localStorage.removeItem(
       'loggedBlogappUser'
@@ -127,16 +125,17 @@ const App = () => {
     setNotification(null)
   }
 
-  // Create a blog
+  // Create a new blog
   const addBlog = async newBlog => {
     try {
-      const savedBlog = await blogService.create(
-        newBlog
-      )
+      const savedBlog = await blogService.create(newBlog)
 
       setBlogs(previousBlogs =>
         previousBlogs.concat(savedBlog)
       )
+
+      // Exercise 5.5: Hide form after creation
+      blogFormRef.current?.hide()
 
       showNotification(
         `A new blog ${savedBlog.title} by ${savedBlog.author} added`
@@ -163,15 +162,13 @@ const App = () => {
     }
   }
 
-  // Login page
+  // Display login form when logged out
   if (user === null) {
     return (
       <div>
         <h2>Log in to application</h2>
 
-        <Notification
-          notification={notification}
-        />
+        <Notification notification={notification} />
 
         <form onSubmit={handleLogin}>
           <div>
@@ -210,23 +207,28 @@ const App = () => {
     )
   }
 
-  // Blog page
+  // Display blogs when logged in
   return (
     <div>
       <h2>Blogs</h2>
 
-      <Notification
-        notification={notification}
-      />
+      <Notification notification={notification} />
 
       <p>
         {user.name || user.username} logged in{' '}
+
         <button onClick={handleLogout}>
           Logout
         </button>
       </p>
 
-      <BlogForm createBlog={addBlog} />
+      {/* Exercise 5.5: Togglable blog form */}
+      <Togglable
+        buttonLabel="Create new blog"
+        ref={blogFormRef}
+      >
+        <BlogForm createBlog={addBlog} />
+      </Togglable>
 
       <h2>Blog list</h2>
 
