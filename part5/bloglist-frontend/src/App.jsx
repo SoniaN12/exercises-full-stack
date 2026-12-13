@@ -17,18 +17,13 @@ const App = () => {
   const [notification, setNotification] = useState(null)
 
   const notificationTimer = useRef(null)
-
-  // Exercise 5.5: Control blog form visibility
   const blogFormRef = useRef(null)
 
   // Display notifications
   const showNotification = (message, type = 'success') => {
     clearTimeout(notificationTimer.current)
 
-    setNotification({
-      message,
-      type
-    })
+    setNotification({ message, type })
 
     notificationTimer.current = setTimeout(() => {
       setNotification(null)
@@ -103,7 +98,7 @@ const App = () => {
     } catch (error) {
       showNotification(
         error.response?.data?.error ||
-          'Login failed. Please try again.',
+          'Invalid username or password',
         'error'
       )
     }
@@ -128,13 +123,28 @@ const App = () => {
   // Create a new blog
   const addBlog = async newBlog => {
     try {
-      const savedBlog = await blogService.create(newBlog)
-
-      setBlogs(previousBlogs =>
-        previousBlogs.concat(savedBlog)
+      const savedBlog = await blogService.create(
+        newBlog
       )
 
-      // Exercise 5.5: Hide form after creation
+      // Preserve the creator's information
+      const blogWithUser = {
+        ...savedBlog,
+        user: {
+          id:
+            savedBlog.user?.id ||
+            savedBlog.user?._id ||
+            savedBlog.user,
+          username: user.username,
+          name: user.name
+        }
+      }
+
+      setBlogs(previousBlogs =>
+        previousBlogs.concat(blogWithUser)
+      )
+
+      // Hide the creation form
       blogFormRef.current?.hide()
 
       showNotification(
@@ -162,7 +172,123 @@ const App = () => {
     }
   }
 
-  // Display login form when logged out
+  // Exercises 5.8 and 5.9: Increase likes
+  const likeBlog = async blog => {
+    try {
+      const updatedBlog = {
+        title: blog.title,
+        author: blog.author,
+        url: blog.url,
+        likes: Number(blog.likes ?? 0) + 1,
+        user:
+          blog.user?.id ||
+          blog.user?._id ||
+          blog.user
+      }
+
+      const returnedBlog = await blogService.update(
+        blog.id,
+        updatedBlog
+      )
+
+      // Preserve the creator's name and username
+      const blogWithUser = {
+        ...blog,
+        ...returnedBlog,
+        user:
+          returnedBlog.user &&
+          typeof returnedBlog.user === 'object'
+            ? returnedBlog.user
+            : blog.user
+      }
+
+      // Update the blog in React state
+      setBlogs(previousBlogs =>
+        previousBlogs.map(item =>
+          item.id === blog.id
+            ? blogWithUser
+            : item
+        )
+      )
+    } catch (error) {
+      console.error('Failed to update likes', error)
+
+      showNotification(
+        error.response?.data?.error ||
+          'Failed to update likes',
+        'error'
+      )
+    }
+  }
+
+  // Exercise 5.11: Delete a blog
+  const removeBlog = async blog => {
+    // Check whether the logged-in user owns the blog
+    if (
+      !user?.username ||
+      blog.user?.username !== user.username
+    ) {
+      showNotification(
+        'You can only remove blogs you created',
+        'error'
+      )
+
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Remove blog ${blog.title} by ${blog.author}?`
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      await blogService.remove(blog.id)
+
+      // Remove the deleted blog from React state
+      setBlogs(previousBlogs =>
+        previousBlogs.filter(
+          item => item.id !== blog.id
+        )
+      )
+
+      showNotification(
+        `Blog ${blog.title} removed successfully`
+      )
+    } catch (error) {
+      console.error('Failed to remove blog', error)
+
+      if (error.response?.status === 401) {
+        handleLogout()
+
+        showNotification(
+          'Session expired. Please log in again.',
+          'error'
+        )
+      } else if (error.response?.status === 403) {
+        showNotification(
+          'Only the creator can remove this blog',
+          'error'
+        )
+      } else {
+        showNotification(
+          error.response?.data?.error ||
+            'Failed to remove blog',
+          'error'
+        )
+      }
+    }
+  }
+
+  // Exercise 5.10: Sort blogs by descending likes
+  const sortedBlogs = [...blogs].sort(
+    (a, b) =>
+      Number(b.likes ?? 0) - Number(a.likes ?? 0)
+  )
+
+  // Display login page when logged out
   if (user === null) {
     return (
       <div>
@@ -222,7 +348,6 @@ const App = () => {
         </button>
       </p>
 
-      {/* Exercise 5.5: Togglable blog form */}
       <Togglable
         buttonLabel="Create new blog"
         ref={blogFormRef}
@@ -232,8 +357,15 @@ const App = () => {
 
       <h2>Blog list</h2>
 
-      {blogs.map(blog =>
-        <Blog key={blog.id} blog={blog} />
+      {/* Display blogs in order of likes */}
+      {sortedBlogs.map(blog =>
+        <Blog
+          key={blog.id}
+          blog={blog}
+          user={user}
+          likeBlog={likeBlog}
+          removeBlog={removeBlog}
+        />
       )}
     </div>
   )

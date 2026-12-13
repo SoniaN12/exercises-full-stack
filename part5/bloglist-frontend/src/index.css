@@ -2,8 +2,12 @@
 body {
   font-family: Arial, sans-serif;
   margin: 30px;
-  background-color: white;
+  background-color: #ffffff;
   color: #222222;
+}
+
+h2 {
+  margin-bottom: 15px;
 }
 
 form div {
@@ -20,6 +24,7 @@ input {
 button {
   padding: 6px 12px;
   margin-top: 5px;
+  margin-right: 5px;
   cursor: pointer;
   border: 1px solid #aaaaaa;
   border-radius: 4px;
@@ -28,6 +33,11 @@ button {
 
 button:hover {
   background-color: #dddddd;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .notification {
@@ -51,13 +61,6 @@ button:hover {
 }
 
 .blog {
-  padding: 10px;
-  margin-bottom: 8px;
-  border: 1px solid #cccccc;
-  border-radius: 4px;
-}
-
-.blog {
   padding: 12px;
   margin-bottom: 8px;
   border: 1px solid #aaaaaa;
@@ -68,4 +71,14 @@ button:hover {
   margin-top: 10px;
   line-height: 1.8;
   overflow-wrap: anywhere;
+}
+
+.remove-button {
+  background-color: #c62828;
+  color: white;
+  border: 1px solid #b71c1c;
+}
+
+.remove-button:hover {
+  background-color: #b71c1c;
 }

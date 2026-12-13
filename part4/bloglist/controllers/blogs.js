@@ -87,6 +87,7 @@ blogsRouter.delete(
 )
 
 // Update a blog
+
 blogsRouter.put('/:id', async (request, response, next) => {
   try {
     const body = request.body
@@ -131,5 +132,6 @@ blogsRouter.put('/:id', async (request, response, next) => {
     next(error)
   }
 })
+
 
 module.exports = blogsRouter

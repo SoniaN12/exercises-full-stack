@@ -33,8 +33,32 @@ const create = async newBlog => {
   return response.data
 }
 
+const update = async (id, updatedBlog) => {
+  const response = await axios.put(
+    `${baseUrl}/${id}`,
+    updatedBlog
+  )
+
+  return response.data
+}
+
+const remove = async id => {
+  const config = {
+    headers: {
+      Authorization: token
+    }
+  }
+
+  await axios.delete(
+    `${baseUrl}/${id}`,
+    config
+  )
+}
+
 export default {
   getAll,
   create,
+  update,
+  remove,
   setToken
 }
