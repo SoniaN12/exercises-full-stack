@@ -31,6 +31,7 @@ const BlogForm = ({ createBlog }) => {
           <label>
             Title:
             <input
+              name="title"
               value={title}
               onChange={({ target }) =>
                 setTitle(target.value)
@@ -43,6 +44,7 @@ const BlogForm = ({ createBlog }) => {
           <label>
             Author:
             <input
+              name="author"
               value={author}
               onChange={({ target }) =>
                 setAuthor(target.value)
@@ -55,6 +57,7 @@ const BlogForm = ({ createBlog }) => {
           <label>
             URL:
             <input
+              name="url"
               value={url}
               onChange={({ target }) =>
                 setUrl(target.value)
@@ -63,9 +66,7 @@ const BlogForm = ({ createBlog }) => {
           </label>
         </div>
 
-        <button type="submit">
-          Create
-        </button>
+        <button type="submit">Create</button>
       </form>
     </div>
   )
