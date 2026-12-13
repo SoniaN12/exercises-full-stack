@@ -1,32 +1,23 @@
 
-const {
-  test,
-  expect,
-  beforeEach,
-  describe
-} = require('@playwright/test')
+const { test, expect } = require('@playwright/test')
 
 const backendUrl = 'http://localhost:3003'
 
-// Test user
 const testUser = {
   username: 'sonia',
   name: 'Sonia',
   password: 'testPassword123'
 }
 
-// Second test user
-const secondUser = {
-  username: 'anotheruser',
-  name: 'Another User',
-  password: 'anotherPassword123'
-}
-
-// Helper function for logging in
 const loginWith = async (page, username, password) => {
-  await page.getByLabel('Username').fill(username)
+  await page.getByRole('link', {
+    name: 'Login',
+    exact: true
+  }).click()
 
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Username:').fill(username)
+
+  await page.getByLabel('Password:').fill(password)
 
   await page.getByRole('button', {
     name: 'Login',
@@ -34,58 +25,37 @@ const loginWith = async (page, username, password) => {
   }).click()
 }
 
-// Helper function for creating blogs
 const createBlog = async (page, title, author, url) => {
-  await page.getByRole('button', {
+  await page.getByRole('link', {
     name: 'Create new blog',
     exact: true
   }).click()
 
-  await page.getByLabel('Title').fill(title)
+  await page.getByLabel('Title:').fill(title)
 
-  await page.getByLabel('Author').fill(author)
+  await page.getByLabel('Author:').fill(author)
 
-  await page.getByLabel('URL').fill(url)
+  await page.getByLabel('URL:').fill(url)
 
   await page.getByRole('button', {
     name: 'Create',
     exact: true
   }).click()
 
-  const blog = page.locator('.blog').filter({
-    hasText: title
-  })
+  await expect(page).toHaveURL(
+    'http://localhost:5173/'
+  )
 
-  await expect(blog).toBeVisible()
-
-  return blog
-}
-
-// Helper function for adding likes
-const addLikes = async (blog, numberOfLikes) => {
-  await blog.getByRole('button', {
-    name: 'View',
-    exact: true
-  }).click()
-
-  for (let i = 0; i < numberOfLikes; i++) {
-    await blog.getByRole('button', {
-      name: 'Like',
+  await expect(
+    page.getByRole('link', {
+      name: `${title} ${author}`,
       exact: true
-    }).click()
-
-    await expect(
-      blog.getByText(`Likes: ${i + 1}`, {
-        exact: true
-      })
-    ).toBeVisible()
-  }
+    })
+  ).toBeVisible()
 }
 
-describe('Blog app', () => {
-
-  // Reset database and create users
-  beforeEach(async ({ page, request }) => {
+test.describe('Routed blog application', () => {
+  test.beforeEach(async ({ page, request }) => {
     const resetResponse = await request.post(
       `${backendUrl}/api/testing/reset`
     )
@@ -101,101 +71,60 @@ describe('Blog app', () => {
 
     expect(userResponse.status()).toBe(201)
 
-    const secondUserResponse = await request.post(
-      `${backendUrl}/api/users`,
-      {
-        data: secondUser
-      }
-    )
-
-    expect(secondUserResponse.status()).toBe(201)
-
-    await page.goto('http://localhost:5173')
+    await page.goto('http://localhost:5173/')
   })
 
-  // Exercise 5.17
-  test('Login form is shown', async ({ page }) => {
-    await expect(
-      page.getByRole('heading', {
-        name: 'Log in to application'
-      })
-    ).toBeVisible()
+  test('login succeeds with correct credentials', async ({ page }) => {
+    await loginWith(
+      page,
+      testUser.username,
+      testUser.password
+    )
 
     await expect(
-      page.getByLabel('Username')
-    ).toBeVisible()
-
-    await expect(
-      page.getByLabel('Password')
+      page.getByText('Sonia logged in')
     ).toBeVisible()
 
     await expect(
       page.getByRole('button', {
-        name: 'Login',
-        exact: true
+        name: 'Logout'
       })
     ).toBeVisible()
+
+    await expect(page).toHaveURL(
+      'http://localhost:5173/'
+    )
   })
 
-  describe('Login', () => {
+  test('login fails with incorrect credentials', async ({ page }) => {
+    await loginWith(
+      page,
+      testUser.username,
+      'wrongPassword'
+    )
 
-    // Exercise 5.18: Successful login
-    test('succeeds with correct credentials', async ({ page }) => {
-      await loginWith(
-        page,
-        testUser.username,
-        testUser.password
-      )
+    const notification =
+      page.locator('.notification.error')
 
-      await expect(
-        page.getByText('Sonia logged in')
-      ).toBeVisible()
+    await expect(notification).toBeVisible()
 
-      await expect(
-        page.getByRole('button', {
-          name: 'Logout',
-          exact: true
-        })
-      ).toBeVisible()
-    })
+    await expect(notification).toContainText(
+      'Invalid username or password'
+    )
 
-    // Exercise 5.18: Failed login
-    test('fails with wrong credentials', async ({ page }) => {
-      await loginWith(
-        page,
-        testUser.username,
-        'incorrectPassword'
-      )
+    await expect(
+      page.getByRole('button', {
+        name: 'Logout'
+      })
+    ).toHaveCount(0)
 
-      const notification = page.locator(
-        '.notification.error'
-      )
-
-      await expect(notification).toBeVisible()
-
-      await expect(notification).toContainText(
-        'Invalid username or password'
-      )
-
-      await expect(
-        page.getByRole('button', {
-          name: 'Login',
-          exact: true
-        })
-      ).toBeVisible()
-
-      await expect(
-        page.getByRole('button', {
-          name: 'Logout',
-          exact: true
-        })
-      ).not.toBeVisible()
-    })
+    await expect(page).toHaveURL(
+      'http://localhost:5173/login'
+    )
   })
 
-  describe('When logged in', () => {
-
-    beforeEach(async ({ page }) => {
+  test.describe('When logged in', () => {
+    test.beforeEach(async ({ page }) => {
       await loginWith(
         page,
         testUser.username,
@@ -207,195 +136,101 @@ describe('Blog app', () => {
       ).toBeVisible()
     })
 
-    // Exercise 5.19
-    test('a new blog can be created', async ({ page }) => {
-      const blog = await createBlog(
+    test('a logged-in user can create a blog', async ({ page }) => {
+      await createBlog(
         page,
         'Learning Full Stack Development',
         'Sonia',
         'https://fullstackopen.com'
       )
 
-      await expect(blog).toContainText(
-        'Learning Full Stack Development'
-      )
+      await page.getByRole('link', {
+        name: 'Learning Full Stack Development Sonia',
+        exact: true
+      }).click()
 
-      await expect(blog).toContainText('Sonia')
+      await expect(
+        page.getByRole('heading', {
+          name: 'Learning Full Stack Development'
+        })
+      ).toBeVisible()
+
+      await expect(
+        page.getByText('Author: Sonia')
+      ).toBeVisible()
     })
 
-    // Exercise 5.20
-    test('a blog can be liked', async ({ page }) => {
-      const blog = await createBlog(
+    test('a logged-in user can like a blog', async ({ page }) => {
+      await createBlog(
         page,
         'Learning React',
         'Sonia',
         'https://react.dev'
       )
 
-      await blog.getByRole('button', {
-        name: 'View',
+      await page.getByRole('link', {
+        name: 'Learning React Sonia',
         exact: true
       }).click()
 
       await expect(
-        blog.getByText('Likes: 0', {
+        page.getByText('Likes: 0', {
           exact: true
         })
       ).toBeVisible()
 
-      await blog.getByRole('button', {
+      await page.getByRole('button', {
         name: 'Like',
         exact: true
       }).click()
 
       await expect(
-        blog.getByText('Likes: 1', {
+        page.getByText('Likes: 1', {
+          exact: true
+        })
+      ).toBeVisible()
+
+      await page.reload()
+
+      await expect(
+        page.getByText('Likes: 1', {
           exact: true
         })
       ).toBeVisible()
     })
 
-    // Exercise 5.21
-    test('the creator can delete a blog', async ({ page }) => {
-      const blog = await createBlog(
+    test('a logged-in user can delete a blog', async ({ page }) => {
+      await createBlog(
         page,
         'Blog to be deleted',
         'Sonia',
-        'https://example.com/delete'
+        'https://example.com'
       )
 
-      await blog.getByRole('button', {
-        name: 'View',
+      await page.getByRole('link', {
+        name: 'Blog to be deleted Sonia',
         exact: true
       }).click()
 
-      // Accept the confirmation dialog
       page.once('dialog', async dialog => {
         await dialog.accept()
       })
 
-      await blog.getByRole('button', {
+      await page.getByRole('button', {
         name: 'Remove',
         exact: true
       }).click()
 
-      await expect(blog).toHaveCount(0)
-    })
-
-    // Exercise 5.22
-    test('only the creator sees the delete button', async ({ page }) => {
-      const blog = await createBlog(
-        page,
-        'Private ownership blog',
-        'Sonia',
-        'https://example.com/ownership'
-      )
-
-      await blog.getByRole('button', {
-        name: 'View',
-        exact: true
-      }).click()
-
-      await expect(
-        blog.getByRole('button', {
-          name: 'Remove',
-          exact: true
-        })
-      ).toBeVisible()
-
-      // Log out as the creator
-      await page.getByRole('button', {
-        name: 'Logout',
-        exact: true
-      }).click()
-
-      // Log in as another user
-      await loginWith(
-        page,
-        secondUser.username,
-        secondUser.password
+      await expect(page).toHaveURL(
+        'http://localhost:5173/'
       )
 
       await expect(
-        page.getByText('Another User logged in')
-      ).toBeVisible()
-
-      const sameBlog = page.locator('.blog').filter({
-        hasText: 'Private ownership blog'
-      })
-
-      await expect(sameBlog).toBeVisible()
-
-      await sameBlog.getByRole('button', {
-        name: 'View',
-        exact: true
-      }).click()
-
-      await expect(
-        sameBlog.getByRole('button', {
-          name: 'Remove',
+        page.getByRole('link', {
+          name: 'Blog to be deleted Sonia',
           exact: true
         })
       ).toHaveCount(0)
-    })
-
-    // Exercise 5.23
-    test('blogs are ordered according to likes', async ({ page }) => {
-      const firstBlog = await createBlog(
-        page,
-        'Learning React',
-        'Sonia',
-        'https://react.dev'
-      )
-
-      const secondBlog = await createBlog(
-        page,
-        'Understanding Express',
-        'Sonia',
-        'https://expressjs.com'
-      )
-
-      const thirdBlog = await createBlog(
-        page,
-        'MongoDB Guide',
-        'Sonia',
-        'https://mongodb.com'
-      )
-
-      // Assign different numbers of likes
-      await addLikes(firstBlog, 1)
-      await addLikes(secondBlog, 5)
-      await addLikes(thirdBlog, 3)
-
-      const blogs = page.locator('.blog')
-
-      await expect(blogs).toHaveCount(3)
-
-      // Verify descending order
-      await expect(
-        blogs.nth(0)
-      ).toContainText('Understanding Express')
-
-      await expect(
-        blogs.nth(1)
-      ).toContainText('MongoDB Guide')
-
-      await expect(
-        blogs.nth(2)
-      ).toContainText('Learning React')
-
-      // Verify the number of likes
-      await expect(
-        blogs.nth(0)
-      ).toContainText('Likes: 5')
-
-      await expect(
-        blogs.nth(1)
-      ).toContainText('Likes: 3')
-
-      await expect(
-        blogs.nth(2)
-      ).toContainText('Likes: 1')
     })
   })
 })

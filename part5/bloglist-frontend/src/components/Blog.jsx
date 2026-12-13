@@ -2,11 +2,10 @@
 import { useState } from 'react'
 
 const Blog = ({ blog, user, likeBlog, removeBlog }) => {
-  const [visible, setVisible] = useState(false)
   const [liking, setLiking] = useState(false)
 
-  const toggleDetails = () => {
-    setVisible(previous => !previous)
+  if (!blog) {
+    return <p>Blog not found</p>
   }
 
   const isCreator =
@@ -24,51 +23,52 @@ const Blog = ({ blog, user, likeBlog, removeBlog }) => {
   }
 
   return (
-    <div className="blog">
-      <div className="blog-summary">
-        {blog.title} {blog.author}{' '}
+    <div className="single-blog">
+      <h2>{blog.title}</h2>
 
-        <button onClick={toggleDetails}>
-          {visible ? 'Hide' : 'View'}
-        </button>
+      <p>Author: {blog.author}</p>
+
+      <p>
+        <a
+          href={blog.url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {blog.url}
+        </a>
+      </p>
+
+      <div>
+        <span className="blog-likes">
+          Likes: {blog.likes ?? 0}
+        </span>
+
+        {' '}
+
+        {user && (
+          <button
+            onClick={handleLike}
+            disabled={liking}
+          >
+            Like
+          </button>
+        )}
       </div>
 
-      {visible && (
-        <div className="blog-details">
-          <div className="blog-url">
-            {blog.url}
-          </div>
+      <p>
+        Added by:{' '}
+        {blog.user?.name ||
+          blog.user?.username ||
+          'Unknown creator'}
+      </p>
 
-          <div>
-            <span className="blog-likes">
-              Likes: {blog.likes ?? 0}
-            </span>
-
-            {' '}
-
-            <button
-              onClick={handleLike}
-              disabled={liking}
-            >
-              Like
-            </button>
-          </div>
-
-          <div className="blog-creator">
-            {blog.user?.name ||
-              blog.user?.username ||
-              'Unknown creator'}
-          </div>
-
-          {isCreator && (
-            <button
-              className="remove-button"
-              onClick={() => removeBlog(blog)}
-            >
-              Remove
-            </button>
-          )}
-        </div>
+      {isCreator && (
+        <button
+          className="remove-button"
+          onClick={() => removeBlog(blog)}
+        >
+          Remove
+        </button>
       )}
     </div>
   )

@@ -1,107 +1,127 @@
 
-import { test, expect, vi, describe } from 'vitest'
+import { describe, test, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Blog from './Blog'
 
-const blog = {
-  id: '1',
-  title: 'Learning React',
-  author: 'Sonia',
-  url: 'https://react.dev',
-  likes: 5,
-  user: {
+describe('Single blog view', () => {
+  const blog = {
     id: '123',
+    title: 'Learning React',
+    author: 'Sonia',
+    url: 'https://react.dev',
+    likes: 5,
+    user: {
+      id: '456',
+      username: 'sonia',
+      name: 'Sonia'
+    }
+  }
+
+  const creator = {
     username: 'sonia',
     name: 'Sonia'
   }
-}
 
-const user = {
-  username: 'sonia',
-  name: 'Sonia'
-}
+  const anotherUser = {
+    username: 'anotheruser',
+    name: 'Another User'
+  }
 
-describe('Blog component', () => {
-
-  // Exercise 5.13
-  test('renders title and author but hides URL and likes', () => {
+  test('unauthenticated users see blog information but no buttons', () => {
     render(
       <Blog
         blog={blog}
-        user={user}
+        user={null}
         likeBlog={vi.fn()}
         removeBlog={vi.fn()}
       />
     )
 
     expect(
-      screen.getByText('Learning React Sonia')
+      screen.getByText('Learning React')
     ).toBeVisible()
 
     expect(
-      screen.queryByText('https://react.dev')
-    ).not.toBeInTheDocument()
-
-    expect(
-      screen.queryByText(/Likes: 5/i)
-    ).not.toBeInTheDocument()
-  })
-
-  // Exercise 5.14
-  test('shows URL and likes when View is clicked', async () => {
-    const interaction = userEvent.setup()
-
-    render(
-      <Blog
-        blog={blog}
-        user={user}
-        likeBlog={vi.fn()}
-        removeBlog={vi.fn()}
-      />
-    )
-
-    const viewButton = screen.getByRole('button', {
-      name: 'View'
-    })
-
-    await interaction.click(viewButton)
+      screen.getByText('Author: Sonia')
+    ).toBeVisible()
 
     expect(
       screen.getByText('https://react.dev')
     ).toBeVisible()
 
     expect(
-      screen.getByText(/Likes: 5/i)
+      screen.getByText('Likes: 5')
+    ).toBeVisible()
+
+    expect(
+      screen.queryByRole('button', { name: 'Like' })
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('button', { name: 'Remove' })
+    ).not.toBeInTheDocument()
+  })
+
+  test('authenticated non-creators only see the like button', () => {
+    render(
+      <Blog
+        blog={blog}
+        user={anotherUser}
+        likeBlog={vi.fn()}
+        removeBlog={vi.fn()}
+      />
+    )
+
+    expect(
+      screen.getByRole('button', { name: 'Like' })
+    ).toBeVisible()
+
+    expect(
+      screen.queryByRole('button', { name: 'Remove' })
+    ).not.toBeInTheDocument()
+  })
+
+  test('the creator sees both like and remove buttons', () => {
+    render(
+      <Blog
+        blog={blog}
+        user={creator}
+        likeBlog={vi.fn()}
+        removeBlog={vi.fn()}
+      />
+    )
+
+    expect(
+      screen.getByRole('button', { name: 'Like' })
+    ).toBeVisible()
+
+    expect(
+      screen.getByRole('button', { name: 'Remove' })
     ).toBeVisible()
   })
 
-  // Exercise 5.15
-  test('calls the like handler twice when clicked twice', async () => {
-    const mockHandler = vi.fn().mockResolvedValue(undefined)
-    const interaction = userEvent.setup()
+  test('clicking like twice calls the event handler twice', async () => {
+    const mockHandler =
+      vi.fn().mockResolvedValue(undefined)
+
+    const user = userEvent.setup()
 
     render(
       <Blog
         blog={blog}
-        user={user}
+        user={creator}
         likeBlog={mockHandler}
         removeBlog={vi.fn()}
       />
     )
 
-    const viewButton = screen.getByRole('button', {
-      name: 'View'
-    })
-
-    await interaction.click(viewButton)
-
-    const likeButton = screen.getByRole('button', {
+    const button = screen.getByRole('button', {
       name: 'Like'
     })
 
-    await interaction.click(likeButton)
-    await interaction.click(likeButton)
+    await user.click(button)
+    await user.click(button)
 
     expect(mockHandler).toHaveBeenCalledTimes(2)
   })

@@ -1,25 +1,58 @@
 
 import { useState, useEffect, useRef } from 'react'
+import {
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useParams
+} from 'react-router-dom'
 
+import Navigation from './components/Navigation'
+import LoginForm from './components/LoginForm'
+import BlogList from './components/BlogList'
 import Blog from './components/Blog'
 import BlogForm from './components/BlogForm'
 import Notification from './components/Notification'
-import Togglable from './components/Togglable'
 
 import blogService from './services/blogs'
 import loginService from './services/login'
 
+const BlogPage = ({
+  blogs,
+  user,
+  likeBlog,
+  removeBlog,
+  loading
+}) => {
+  const { id } = useParams()
+
+  if (loading) {
+    return <p>Loading blog...</p>
+  }
+
+  const blog = blogs.find(item => item.id === id)
+
+  return (
+    <Blog
+      blog={blog}
+      user={user}
+      likeBlog={likeBlog}
+      removeBlog={removeBlog}
+    />
+  )
+}
+
 const App = () => {
   const [blogs, setBlogs] = useState([])
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
   const [user, setUser] = useState(null)
   const [notification, setNotification] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [authReady, setAuthReady] = useState(false)
 
   const notificationTimer = useRef(null)
-  const blogFormRef = useRef(null)
+  const navigate = useNavigate()
 
-  // Display notifications
   const showNotification = (message, type = 'success') => {
     clearTimeout(notificationTimer.current)
 
@@ -30,32 +63,30 @@ const App = () => {
     }, 5000)
   }
 
-  // Retrieve blogs from the backend
   useEffect(() => {
-    const fetchBlogs = async () => {
-      try {
-        const blogs = await blogService.getAll()
-        setBlogs(blogs)
-      } catch {
-        showNotification(
-          'Failed to load blogs',
-          'error'
-        )
-      }
-    }
-
-    fetchBlogs()
+    blogService
+      .getAll()
+      .then(initialBlogs => {
+        setBlogs(initialBlogs)
+      })
+      .catch(() => {
+        setNotification({
+          message: 'Failed to load blogs',
+          type: 'error'
+        })
+      })
+      .finally(() => {
+        setLoading(false)
+      })
 
     return () => {
       clearTimeout(notificationTimer.current)
     }
   }, [])
 
-  // Restore saved login
   useEffect(() => {
-    const loggedUserJSON = window.localStorage.getItem(
-      'loggedBlogappUser'
-    )
+    const loggedUserJSON =
+      window.localStorage.getItem('loggedBlogappUser')
 
     if (loggedUserJSON) {
       try {
@@ -69,32 +100,28 @@ const App = () => {
         )
       }
     }
+
+    setAuthReady(true)
   }, [])
 
-  // Login functionality
-  const handleLogin = async event => {
-    event.preventDefault()
-
+  const handleLogin = async credentials => {
     try {
-      const loggedInUser = await loginService.login({
-        username,
-        password
-      })
+      const loggedUser =
+        await loginService.login(credentials)
 
       window.localStorage.setItem(
         'loggedBlogappUser',
-        JSON.stringify(loggedInUser)
+        JSON.stringify(loggedUser)
       )
 
-      blogService.setToken(loggedInUser.token)
-
-      setUser(loggedInUser)
-      setUsername('')
-      setPassword('')
+      blogService.setToken(loggedUser.token)
+      setUser(loggedUser)
 
       showNotification(
-        `Welcome ${loggedInUser.name || loggedInUser.username}`
+        `Welcome ${loggedUser.name || loggedUser.username}`
       )
+
+      navigate('/')
     } catch (error) {
       showNotification(
         error.response?.data?.error ||
@@ -104,31 +131,28 @@ const App = () => {
     }
   }
 
-  // Logout functionality
   const handleLogout = () => {
-    window.localStorage.removeItem(
-      'loggedBlogappUser'
-    )
+    window.localStorage.removeItem('loggedBlogappUser')
 
     blogService.setToken(null)
-
     setUser(null)
-    setUsername('')
-    setPassword('')
 
     clearTimeout(notificationTimer.current)
     setNotification(null)
+
+    navigate('/')
   }
 
-  // Create a new blog
-  const addBlog = async newBlog => {
-    try {
-      const savedBlog = await blogService.create(
-        newBlog
-      )
+  const addBlog = async blogObject => {
+    if (!user) {
+      return false
+    }
 
-      // Preserve creator information
-      const blogWithUser = {
+    try {
+      const savedBlog =
+        await blogService.create(blogObject)
+
+      const newBlog = {
         ...savedBlog,
         user: {
           id:
@@ -140,22 +164,18 @@ const App = () => {
         }
       }
 
-      setBlogs(previousBlogs =>
-        previousBlogs.concat(blogWithUser)
-      )
-
-      // Hide the creation form
-      blogFormRef.current?.hide()
+      setBlogs(previous => previous.concat(newBlog))
 
       showNotification(
-        `A new blog ${savedBlog.title} by ${savedBlog.author} added`
+        `A new blog ${newBlog.title} by ${newBlog.author} added`
       )
+
+      navigate('/')
 
       return true
     } catch (error) {
       if (error.response?.status === 401) {
         handleLogout()
-
         showNotification(
           'Session expired. Please log in again.',
           'error'
@@ -172,66 +192,47 @@ const App = () => {
     }
   }
 
-  // Increase blog likes
   const likeBlog = async blog => {
-    try {
-      const updatedBlog = {
-        title: blog.title,
-        author: blog.author,
-        url: blog.url,
-        likes: Number(blog.likes ?? 0) + 1,
-        user:
-          blog.user?.id ||
-          blog.user?._id ||
-          blog.user
-      }
+    if (!user) {
+      return
+    }
 
-      const returnedBlog = await blogService.update(
+    try {
+      const updatedBlog = await blogService.update(
         blog.id,
-        updatedBlog
+        {
+          title: blog.title,
+          author: blog.author,
+          url: blog.url,
+          likes: (blog.likes ?? 0) + 1,
+          user: blog.user?.id || blog.user
+        }
       )
 
-      // Preserve creator information after updating
-      const blogWithUser = {
-        ...blog,
-        ...returnedBlog,
-        user:
-          returnedBlog.user &&
-          typeof returnedBlog.user === 'object'
-            ? returnedBlog.user
-            : blog.user
-      }
-
-      setBlogs(previousBlogs =>
-        previousBlogs.map(item =>
+      setBlogs(previous =>
+        previous.map(item =>
           item.id === blog.id
-            ? blogWithUser
+            ? {
+              ...updatedBlog,
+              user: blog.user
+            }
             : item
         )
       )
     } catch (error) {
-      console.error('Failed to update likes', error)
-
       showNotification(
         error.response?.data?.error ||
-          'Failed to update likes',
+          'Failed to like blog',
         'error'
       )
     }
   }
 
-  // Delete a blog
   const removeBlog = async blog => {
-    // Verify blog ownership
     if (
-      !user?.username ||
+      !user ||
       blog.user?.username !== user.username
     ) {
-      showNotification(
-        'You can only remove blogs you created',
-        'error'
-      )
-
       return
     }
 
@@ -246,28 +247,18 @@ const App = () => {
     try {
       await blogService.remove(blog.id)
 
-      setBlogs(previousBlogs =>
-        previousBlogs.filter(
-          item => item.id !== blog.id
-        )
+      setBlogs(previous =>
+        previous.filter(item => item.id !== blog.id)
       )
 
-      showNotification(
-        `Blog ${blog.title} removed successfully`
-      )
+      showNotification(`Blog ${blog.title} removed`)
+
+      navigate('/')
     } catch (error) {
-      console.error('Failed to remove blog', error)
-
       if (error.response?.status === 401) {
         handleLogout()
-
         showNotification(
           'Session expired. Please log in again.',
-          'error'
-        )
-      } else if (error.response?.status === 403) {
-        showNotification(
-          'Only the creator can remove this blog',
           'error'
         )
       } else {
@@ -280,90 +271,65 @@ const App = () => {
     }
   }
 
-  // Sort blogs by descending number of likes
-  const sortedBlogs = [...blogs].sort(
-    (a, b) =>
-      Number(b.likes ?? 0) - Number(a.likes ?? 0)
-  )
-
-  // Display login page when logged out
-  if (user === null) {
-    return (
-      <div>
-        <h2>Log in to application</h2>
-
-        <Notification notification={notification} />
-
-        <form onSubmit={handleLogin}>
-          <div>
-            <label>
-              Username:
-              <input
-                type="text"
-                name="Username"
-                value={username}
-                onChange={({ target }) =>
-                  setUsername(target.value)
-                }
-              />
-            </label>
-          </div>
-
-          <div>
-            <label>
-              Password:
-              <input
-                type="password"
-                name="Password"
-                value={password}
-                onChange={({ target }) =>
-                  setPassword(target.value)
-                }
-              />
-            </label>
-          </div>
-
-          <button type="submit">
-            Login
-          </button>
-        </form>
-      </div>
-    )
+  if (!authReady) {
+    return <p>Loading application...</p>
   }
 
-  // Display blogs when logged in
   return (
-    <div>
-      <h2>Blogs</h2>
+    <div className="app">
+      <Navigation
+        user={user}
+        logout={handleLogout}
+      />
 
       <Notification notification={notification} />
 
-      <p>
-        {user.name || user.username} logged in{' '}
-
-        <button onClick={handleLogout}>
-          Logout
-        </button>
-      </p>
-
-      <Togglable
-        buttonLabel="Create new blog"
-        ref={blogFormRef}
-      >
-        <BlogForm createBlog={addBlog} />
-      </Togglable>
-
-      <h2>Blog list</h2>
-
-      {sortedBlogs.map(blog =>
-        <Blog
-          key={blog.id}
-          blog={blog}
-          user={user}
-          likeBlog={likeBlog}
-          removeBlog={removeBlog}
+      <Routes>
+        <Route
+          path="/"
+          element={
+            loading
+              ? <p>Loading blogs...</p>
+              : <BlogList blogs={blogs} />
+          }
         />
-      )}
+
+        <Route
+          path="/login"
+          element={
+            user
+              ? <Navigate to="/" replace />
+              : <LoginForm login={handleLogin} />
+          }
+        />
+
+        <Route
+          path="/blogs/:id"
+          element={
+            <BlogPage
+              blogs={blogs}
+              user={user}
+              likeBlog={likeBlog}
+              removeBlog={removeBlog}
+              loading={loading}
+            />
+          }
+        />
+
+        <Route
+          path="/create"
+          element={
+            user
+              ? <BlogForm createBlog={addBlog} />
+              : <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="*"
+          element={<Navigate to="/" replace />}
+        />
+      </Routes>
     </div>
   )
 }
