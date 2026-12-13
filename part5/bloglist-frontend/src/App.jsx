@@ -36,7 +36,7 @@ const App = () => {
       try {
         const blogs = await blogService.getAll()
         setBlogs(blogs)
-      } catch (error) {
+      } catch {
         showNotification(
           'Failed to load blogs',
           'error'
@@ -63,7 +63,7 @@ const App = () => {
 
         setUser(savedUser)
         blogService.setToken(savedUser.token)
-      } catch (error) {
+      } catch {
         window.localStorage.removeItem(
           'loggedBlogappUser'
         )
@@ -127,7 +127,7 @@ const App = () => {
         newBlog
       )
 
-      // Preserve the creator's information
+      // Preserve creator information
       const blogWithUser = {
         ...savedBlog,
         user: {
@@ -172,7 +172,7 @@ const App = () => {
     }
   }
 
-  // Exercises 5.8 and 5.9: Increase likes
+  // Increase blog likes
   const likeBlog = async blog => {
     try {
       const updatedBlog = {
@@ -191,7 +191,7 @@ const App = () => {
         updatedBlog
       )
 
-      // Preserve the creator's name and username
+      // Preserve creator information after updating
       const blogWithUser = {
         ...blog,
         ...returnedBlog,
@@ -202,7 +202,6 @@ const App = () => {
             : blog.user
       }
 
-      // Update the blog in React state
       setBlogs(previousBlogs =>
         previousBlogs.map(item =>
           item.id === blog.id
@@ -221,9 +220,9 @@ const App = () => {
     }
   }
 
-  // Exercise 5.11: Delete a blog
+  // Delete a blog
   const removeBlog = async blog => {
-    // Check whether the logged-in user owns the blog
+    // Verify blog ownership
     if (
       !user?.username ||
       blog.user?.username !== user.username
@@ -247,7 +246,6 @@ const App = () => {
     try {
       await blogService.remove(blog.id)
 
-      // Remove the deleted blog from React state
       setBlogs(previousBlogs =>
         previousBlogs.filter(
           item => item.id !== blog.id
@@ -282,7 +280,7 @@ const App = () => {
     }
   }
 
-  // Exercise 5.10: Sort blogs by descending likes
+  // Sort blogs by descending number of likes
   const sortedBlogs = [...blogs].sort(
     (a, b) =>
       Number(b.likes ?? 0) - Number(a.likes ?? 0)
@@ -357,7 +355,6 @@ const App = () => {
 
       <h2>Blog list</h2>
 
-      {/* Display blogs in order of likes */}
       {sortedBlogs.map(blog =>
         <Blog
           key={blog.id}
