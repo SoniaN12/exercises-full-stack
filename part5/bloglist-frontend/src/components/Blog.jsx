@@ -25,7 +25,7 @@ const Blog = ({ blog, user, likeBlog, removeBlog }) => {
 
   return (
     <div className="blog">
-      <div>
+      <div className="blog-summary">
         {blog.title} {blog.author}{' '}
 
         <button onClick={toggleDetails}>
@@ -35,10 +35,16 @@ const Blog = ({ blog, user, likeBlog, removeBlog }) => {
 
       {visible && (
         <div className="blog-details">
-          <div>{blog.url}</div>
+          <div className="blog-url">
+            {blog.url}
+          </div>
 
           <div>
-            Likes: {blog.likes ?? 0}{' '}
+            <span className="blog-likes">
+              Likes: {blog.likes ?? 0}
+            </span>
+
+            {' '}
 
             <button
               onClick={handleLike}
@@ -48,7 +54,7 @@ const Blog = ({ blog, user, likeBlog, removeBlog }) => {
             </button>
           </div>
 
-          <div>
+          <div className="blog-creator">
             {blog.user?.name ||
               blog.user?.username ||
               'Unknown creator'}

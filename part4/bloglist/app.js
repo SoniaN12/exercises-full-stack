@@ -14,25 +14,35 @@ const logger = require('./utils/logger')
 const app = express()
 
 const connectDatabase = async () => {
-  logger.info('Connecting to MongoDB')
-
   await mongoose.connect(config.MONGODB_URI, {
     family: 4
   })
 
-  logger.info('Connected to MongoDB')
+  console.log('MongoDB connected')
+  console.log('Database:', mongoose.connection.name)
+  console.log('Environment:', process.env.NODE_ENV)
 }
 
 app.databaseConnection = connectDatabase()
 
 app.use(cors())
 app.use(express.json())
+
 app.use(middleware.requestLogger)
 app.use(middleware.tokenExtractor)
 
 app.use('/api/blogs', blogsRouter)
 app.use('/api/users', usersRouter)
 app.use('/api/login', loginRouter)
+
+// Register the testing endpoint
+if (process.env.NODE_ENV === 'test') {
+  const testingRouter = require('./controllers/testing')
+
+  app.use('/api/testing', testingRouter)
+
+  console.log('Testing reset endpoint enabled')
+}
 
 app.use(middleware.unknownEndpoint)
 app.use(middleware.errorHandler)
