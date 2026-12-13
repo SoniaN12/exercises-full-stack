@@ -1,5 +1,14 @@
 
 import { useState } from 'react'
+import {
+  Paper,
+  Box,
+  Typography,
+  TextField,
+  Button,
+  Stack
+} from '@mui/material'
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline'
 
 const BlogForm = ({ createBlog }) => {
   const [title, setTitle] = useState('')
@@ -23,52 +32,76 @@ const BlogForm = ({ createBlog }) => {
   }
 
   return (
-    <div>
-      <h2>Create new blog</h2>
+    <Paper
+      elevation={3}
+      sx={{
+        maxWidth: 600,
+        mx: 'auto',
+        mt: 5,
+        p: 4
+      }}
+    >
+      <Typography
+        variant="h5"
+        component="h2"
+        gutterBottom
+      >
+        Create new blog
+      </Typography>
 
-      <form onSubmit={addBlog}>
-        <div>
-          <label>
-            Title:
-            <input
-              name="title"
-              value={title}
-              onChange={({ target }) =>
-                setTitle(target.value)
-              }
-            />
-          </label>
-        </div>
+      <Typography color="text.secondary">
+        Share an interesting article with the community.
+      </Typography>
 
-        <div>
-          <label>
-            Author:
-            <input
-              name="author"
-              value={author}
-              onChange={({ target }) =>
-                setAuthor(target.value)
-              }
-            />
-          </label>
-        </div>
+      <Box
+        component="form"
+        onSubmit={addBlog}
+        sx={{ mt: 3 }}
+      >
+        <Stack spacing={3}>
+          <TextField
+            label="Title:"
+            name="title"
+            value={title}
+            onChange={event =>
+              setTitle(event.target.value)
+            }
+            fullWidth
+            required
+          />
 
-        <div>
-          <label>
-            URL:
-            <input
-              name="url"
-              value={url}
-              onChange={({ target }) =>
-                setUrl(target.value)
-              }
-            />
-          </label>
-        </div>
+          <TextField
+            label="Author:"
+            name="author"
+            value={author}
+            onChange={event =>
+              setAuthor(event.target.value)
+            }
+            fullWidth
+          />
 
-        <button type="submit">Create</button>
-      </form>
-    </div>
+          <TextField
+            label="URL:"
+            name="url"
+            value={url}
+            onChange={event =>
+              setUrl(event.target.value)
+            }
+            fullWidth
+            required
+          />
+
+          <Button
+            type="submit"
+            variant="contained"
+            size="large"
+            startIcon={<AddCircleOutlineIcon />}
+          >
+            Create
+          </Button>
+        </Stack>
+      </Box>
+    </Paper>
   )
 }
 

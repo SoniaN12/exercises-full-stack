@@ -1,5 +1,14 @@
 
 import { useState } from 'react'
+import {
+  Box,
+  Paper,
+  Typography,
+  TextField,
+  Button,
+  Stack
+} from '@mui/material'
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 
 const LoginForm = ({ login }) => {
   const [username, setUsername] = useState('')
@@ -12,38 +21,79 @@ const LoginForm = ({ login }) => {
   }
 
   return (
-    <div>
-      <h2>Log in to application</h2>
+    <Paper
+      elevation={3}
+      sx={{
+        maxWidth: 450,
+        mx: 'auto',
+        mt: 5,
+        p: 4
+      }}
+    >
+      <Stack spacing={2} alignItems="center">
+        <Box
+          sx={{
+            bgcolor: 'primary.main',
+            color: 'white',
+            borderRadius: '50%',
+            p: 1.5,
+            display: 'flex'
+          }}
+        >
+          <LockOutlinedIcon />
+        </Box>
 
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label>
-            Username:
-            <input
-              value={username}
-              onChange={event =>
-                setUsername(event.target.value)
-              }
-            />
-          </label>
-        </div>
+        <Typography variant="h5" component="h2">
+          Log in to application
+        </Typography>
 
-        <div>
-          <label>
-            Password:
-            <input
-              type="password"
-              value={password}
-              onChange={event =>
-                setPassword(event.target.value)
-              }
-            />
-          </label>
-        </div>
+        <Typography color="text.secondary">
+          Enter your credentials to continue
+        </Typography>
+      </Stack>
 
-        <button type="submit">Login</button>
-      </form>
-    </div>
+      <Box
+        component="form"
+        onSubmit={handleSubmit}
+        sx={{ mt: 3 }}
+      >
+        <Stack spacing={3}>
+          <TextField
+            label="Username:"
+            name="username"
+            value={username}
+            onChange={event =>
+              setUsername(event.target.value)
+            }
+            autoComplete="username"
+            fullWidth
+            required
+          />
+
+          <TextField
+            label="Password:"
+            name="password"
+            type="password"
+            value={password}
+            onChange={event =>
+              setPassword(event.target.value)
+            }
+            autoComplete="current-password"
+            fullWidth
+            required
+          />
+
+          <Button
+            type="submit"
+            variant="contained"
+            size="large"
+            fullWidth
+          >
+            Login
+          </Button>
+        </Stack>
+      </Box>
+    </Paper>
   )
 }
 
