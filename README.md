@@ -342,7 +342,6 @@ Course website: https://fullstackopen.com/en/
 Software Engineering Student  
 GISMA University of Applied Sciences
 
-GitHub: https://github.com/SoniaN12
 
 ## Acknowledgements
 
